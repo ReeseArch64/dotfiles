@@ -34,7 +34,7 @@ func runHomelabAction(device profile, args []string, console sshConsole) error {
 		if args[0] == "save-backup" {
 			return writeHomelabBackup(args[1])
 		}
-		return runPrivilegedHomelab(args[0], args[1])
+		return runPrivilegedUbuntuServer(device, args[0], args[1])
 	}
 	if len(args) != 1 || os.Geteuid() == 0 {
 		return errors.New("execute a ação pelo menu Homelab como usuário administrador sem sudo")
@@ -46,7 +46,7 @@ func runHomelabAction(device profile, args []string, console sshConsole) error {
 	console.home = account.HomeDir
 	switch args[0] {
 	case "ssh":
-		err = configureHomelabSSH(&console, account.Username)
+		err = configureUbuntuServerSSH(&console, account.Username, device)
 	case "firewall":
 		err = configureHomelabFirewall(&console)
 	case "casaos":
@@ -65,7 +65,7 @@ func runHomelabAction(device profile, args []string, console sshConsole) error {
 	return err
 }
 
-func runPrivilegedHomelab(action, connection string) error {
+func runPrivilegedUbuntuServer(device profile, action, connection string) error {
 	account, err := sudoAccount()
 	if err != nil {
 		return err
@@ -85,17 +85,26 @@ func runPrivilegedHomelab(action, connection string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 	commands := sshCommandsWithContext(ctx)
+	const sshConfig = "/etc/ssh/sshd_config"
+	if device.prefix == "homeprod" && (action == "prepare-ssh" || action == "harden-ssh") {
+		if err := checkHomeProdSSHConfig(sshConfig); err != nil {
+			return err
+		}
+	}
 	switch action {
 	case "prepare-ssh":
 		return prepareHomelabSSH(commands)
 	case "harden-ssh":
 		backup := func(data []byte) (string, error) { return backupSSHDAsUser(ctx, account, data) }
-		return hardenHomelabSSH("/etc/ssh/sshd_config", account.Username, connection, commands, systemSSHCommands(), backup)
+		return hardenUbuntuServerSSH(device, sshConfig, account.Username, connection, commands, systemSSHCommands(), backup)
 	case "apply-dns":
 		return homelabDNSPaths().apply(commands, systemSSHCommands(), homelabBackupAsUser(ctx, account, "DNS"))
 	case "apply-swap":
 		return applyHomelabSwap(ctx, "/etc/fstab", "/swapfile-homelab", 2*gibibyte, commands, systemSSHCommands(), homelabBackupAsUser(ctx, account, "Swap"))
 	case "apply-firewall":
+		if device.prefix == "homeprod" {
+			return applyHomeProdFirewall(ctx, account.Username, connection)
+		}
 		lan, err := detectLAN()
 		if err != nil {
 			return err
@@ -127,11 +136,15 @@ func configureHomelabSystem(c *sshConsole, category, action, description string)
 }
 
 func (c *sshConsole) homelabPrivileged(action string) error {
+	return c.ubuntuServerPrivileged("homelab", action)
+}
+
+func (c *sshConsole) ubuntuServerPrivileged(profileID, action string) error {
 	executable, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	return c.commands.interactive("sudo", "--", executable, "--homelab", action, os.Getenv("SSH_CONNECTION"))
+	return c.commands.interactive("sudo", "--", executable, "--"+profileID, action, os.Getenv("SSH_CONNECTION"))
 }
 
 func (c *sshConsole) ensureUbuntuPackages(packages ...string) error {

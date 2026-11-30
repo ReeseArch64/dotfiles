@@ -10,12 +10,7 @@ import (
 	"strings"
 )
 
-const (
-	homelabSSHBegin = "# BEGIN Dotfiles Homelab SSH\n"
-	homelabSSHEnd   = "# END Dotfiles Homelab SSH\n"
-)
-
-func configureHomelabSSH(c *sshConsole, username string) error {
+func configureUbuntuServerSSH(c *sshConsole, username string, device profile) error {
 	fmt.Fprintln(c.output, "Instalar OpenSSH, autorizar uma chave Ed25519 para teste e restringir o login após confirmação.")
 	if err := c.ensureUbuntuPackages("openssh-server", "openssh-client"); err != nil {
 		return err
@@ -29,7 +24,7 @@ func configureHomelabSSH(c *sshConsole, username string) error {
 		return err
 	}
 	if !strings.HasPrefix(identity, "ssh-ed25519 ") {
-		return errors.New("o Homelab exige uma chave pública Ed25519")
+		return errors.New("o servidor exige uma chave pública Ed25519")
 	}
 	fmt.Fprintln(c.output, fingerprint)
 	directory, err := sshDirectory(c.home)
@@ -56,7 +51,7 @@ func configureHomelabSSH(c *sshConsole, username string) error {
 		}
 		fmt.Fprintln(c.output, "Backup das chaves autorizadas:", backup)
 	}
-	if err := c.homelabPrivileged("prepare-ssh"); err != nil {
+	if err := c.ubuntuServerPrivileged(device.prefix, "prepare-ssh"); err != nil {
 		return err
 	}
 	tested := original
@@ -71,17 +66,27 @@ func configureHomelabSSH(c *sshConsole, username string) error {
 	}
 	fmt.Fprintf(c.output, "Mantenha esta sessão aberta. Em outro terminal, conecte como %s com a chave privada correspondente e execute sudo -v.\n", username)
 	fmt.Fprintln(c.output, "No teste use IdentitiesOnly=yes, IdentityAgent=none, PasswordAuthentication=no e KbdInteractiveAuthentication=no.")
-	if err := c.confirm("O acesso foi testado? Manter só esta chave e exigir autenticação por chave?"); err != nil {
-		return fmt.Errorf("a chave foi adicionada para teste: %w", err)
+	keepOnlyTestedKey := device.prefix == "homelab"
+	confirmation := "O acesso foi testado? Exigir chave, bloquear root e permitir apenas " + username + "?"
+	if keepOnlyTestedKey {
+		confirmation = "O acesso foi testado? Manter só esta chave e exigir autenticação por chave?"
+	}
+	if err := c.confirm(confirmation); err != nil {
+		return fmt.Errorf("a chave foi autorizada para teste; a política SSH não foi alterada: %w", err)
 	}
 	if err := managedBackup("SSHD", c.commands.interactive).prepare(); err != nil {
 		return err
 	}
-	if err := writeAuthorizedKeys(path, []string{key}); err != nil {
-		return err
+	if keepOnlyTestedKey {
+		if err := writeAuthorizedKeys(path, []string{key}); err != nil {
+			return err
+		}
 	}
-	if err := c.homelabPrivileged("harden-ssh"); err != nil {
-		return errors.Join(err, writeConfigAtomic(path, tested, 0600))
+	if err := c.ubuntuServerPrivileged(device.prefix, "harden-ssh"); err != nil {
+		if keepOnlyTestedKey {
+			err = errors.Join(err, writeConfigAtomic(path, tested, 0600))
+		}
+		return err
 	}
 	return nil
 }
@@ -101,22 +106,25 @@ func prepareHomelabSSH(commands sshCommands) error {
 	return err
 }
 
-func homelabSSHConfig(original []byte, username string) ([]byte, error) {
+func ubuntuServerSSHConfig(original []byte, username string, device profile) ([]byte, error) {
 	remaining := string(original)
-	if after, ok := strings.CutPrefix(remaining, homelabSSHBegin); ok {
-		_, rest, found := strings.Cut(after, homelabSSHEnd)
-		if !found {
-			return nil, errors.New("bloco SSH do Dotfiles incompleto no sshd_config")
+	for _, name := range []string{"Homelab", "HomeProd"} {
+		if after, ok := strings.CutPrefix(remaining, "# BEGIN Dotfiles "+name+" SSH\n"); ok {
+			_, rest, found := strings.Cut(after, "# END Dotfiles "+name+" SSH\n")
+			if !found {
+				return nil, errors.New("bloco SSH do Dotfiles incompleto no sshd_config")
+			}
+			remaining = rest
+			break
 		}
-		remaining = rest
 	}
 	policy := "PermitRootLogin no\nPubkeyAuthentication yes\nAuthenticationMethods publickey\n" +
 		"PasswordAuthentication no\nKbdInteractiveAuthentication no\nAllowUsers " + username + "\n" +
 		"AuthorizedKeysFile .ssh/authorized_keys\nAuthorizedKeysCommand none\nTrustedUserCAKeys none\n"
-	return []byte(homelabSSHBegin + policy + homelabSSHEnd + remaining), nil
+	return []byte("# BEGIN Dotfiles " + device.name + " SSH\n" + policy + "# END Dotfiles " + device.name + " SSH\n" + remaining), nil
 }
 
-func verifyHomelabSSH(effective, username string) error {
+func verifyUbuntuServerSSH(effective, username string) error {
 	var policy []string
 	allowed := false
 	for line := range strings.SplitSeq(normalizedSSHConfig(effective), "\n") {
@@ -137,7 +145,7 @@ func verifyHomelabSSH(effective, username string) error {
 	return verifySSHPolicy(strings.Join(policy, "\n"), username)
 }
 
-func hardenHomelabSSH(path, username, connection string, commands, recovery sshCommands, saveBackup func([]byte) (string, error)) error {
+func hardenUbuntuServerSSH(device profile, path, username, connection string, commands, recovery sshCommands, saveBackup func([]byte) (string, error)) error {
 	remote, err := parseHomelabConnection(connection)
 	if err != nil {
 		return err
@@ -153,7 +161,7 @@ func hardenHomelabSSH(path, username, connection string, commands, recovery sshC
 	if err != nil {
 		return err
 	}
-	policy, err := homelabSSHConfig(original, username)
+	policy, err := ubuntuServerSSHConfig(original, username, device)
 	if err != nil {
 		return err
 	}
@@ -172,13 +180,13 @@ func hardenHomelabSSH(path, username, connection string, commands, recovery sshC
 	for _, user := range []string{username, "root"} {
 		spec := "user=" + user + ",host=localhost,addr=127.0.0.1"
 		if remote.client != "" {
-			spec = "user=" + user + ",host=homelab,addr=" + remote.client + ",laddr=" + remote.server + ",lport=" + remote.port
+			spec = "user=" + user + ",host=" + device.prefix + ",addr=" + remote.client + ",laddr=" + remote.server + ",lport=" + remote.port
 		}
 		effective, err := dumpSSHConfig(commands, []string{"sshd"}, "-f", candidate, "-C", spec)
 		if err != nil {
 			return err
 		}
-		if err := verifyHomelabSSH(effective, username); err != nil {
+		if err := verifyUbuntuServerSSH(effective, username); err != nil {
 			return err
 		}
 	}

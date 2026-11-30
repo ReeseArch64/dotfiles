@@ -262,6 +262,14 @@ func (c *sshConsole) firewall() error {
 }
 
 func (p profile) menuAction(action string) string {
+	if p.prefix == "homeprod" {
+		switch action {
+		case "configure":
+			return "homeprod-ssh"
+		case "firewall":
+			return "homeprod-firewall"
+		}
+	}
 	if p.prefix == "homelab" {
 		switch action {
 		case "configure":
@@ -282,6 +290,8 @@ func (p profile) menuAction(action string) string {
 func actionArgs(action string) []string {
 	args := []string{"--network", action}
 	switch action {
+	case "homeprod-ssh", "homeprod-firewall":
+		args = []string{"--homeprod", strings.TrimPrefix(action, "homeprod-")}
 	case "homelab-ssh", "homelab-firewall", "homelab-casaos", "homelab-dns", "homelab-swap", "homelab-fish", "homelab-fastfetch", "homelab-tools":
 		args = []string{"--homelab", strings.TrimPrefix(action, "homelab-")}
 	case "cursor":

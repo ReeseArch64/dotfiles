@@ -37,18 +37,19 @@ func renderCard(rows []cardRow, width int) string {
 }
 
 type networkStatus struct {
-	loaded, sshReady          bool
-	sshInstalled, sshActive   bool
-	sshEnabled, socketActive  bool
-	homelab, socketEnabled    bool
-	ufwInstalled, ufwEnabled  bool
-	ufwActive                 bool
-	port, password, root      string
-	keys                      int
-	address, lan              string
-	inputPolicy, outputPolicy string
-	rules                     []ufwRule
-	rulesErr                  error
+	loaded, sshReady            bool
+	sshInstalled, sshActive     bool
+	sshEnabled, socketActive    bool
+	ubuntuServer, socketEnabled bool
+	homeprod                    bool
+	ufwInstalled, ufwEnabled    bool
+	ufwActive                   bool
+	port, password, root        string
+	keys                        int
+	address, lan                string
+	inputPolicy, outputPolicy   string
+	rules                       []ufwRule
+	rulesErr                    error
 }
 
 type dockerStatusResult struct {
@@ -118,13 +119,20 @@ func readNetworkStatus(p profile) networkStatus {
 	_, ufwErr := exec.LookPath("ufw")
 	s := networkStatus{
 		loaded:       true,
-		homelab:      p.prefix == "homelab",
+		ubuntuServer: p.isUbuntuServer(),
+		homeprod:     p.prefix == "homeprod",
 		sshInstalled: sshErr == nil,
 		ufwInstalled: ufwErr == nil,
 		address:      "nenhuma interface de rede ativa",
 		lan:          "não detectada",
 	}
-	if lan, err := detectLAN(); err == nil {
+	if s.homeprod {
+		s.address = "use uma sessão SSH na VPS"
+		if remote, err := parseHomelabConnection(os.Getenv("SSH_CONNECTION")); err == nil && remote.server != "" {
+			s.address = remote.server
+			s.port = remote.port
+		}
+	} else if lan, err := detectLAN(); err == nil {
 		s.lan = lan.subnet.String()
 		s.address = s.lan + " (" + lan.device + ")"
 		if device, err := net.InterfaceByName(lan.device); err == nil {
@@ -145,7 +153,9 @@ func readNetworkStatus(p profile) networkStatus {
 		s.socketActive = isActive(socket, commands)
 		s.socketEnabled = isEnabled(socket, commands)
 		if data, err := os.ReadFile("/etc/ssh/sshd_config"); err == nil {
-			s.port, _ = configuredSSHPort("/etc/ssh/sshd_config")
+			if s.port == "" {
+				s.port, _ = configuredSSHPort("/etc/ssh/sshd_config")
+			}
 			var cfg = make(map[string]string)
 			for _, line := range strings.Split(normalizedSSHConfig(string(data)), "\n") {
 				key, val, _ := strings.Cut(line, " ")
@@ -161,7 +171,7 @@ func readNetworkStatus(p profile) networkStatus {
 				directory := filepath.Join(account.HomeDir, ".ssh")
 				if authorized, err := readAuthorizedKeys(filepath.Join(directory, "authorized_keys"), commands); err == nil {
 					s.keys = len(authorized.indices)
-					s.sshReady = !s.homelab && s.sshActive && s.sshEnabled && !s.socketActive &&
+					s.sshReady = !s.ubuntuServer && s.sshActive && s.sshEnabled && !s.socketActive &&
 						!s.socketEnabled && s.port != "" &&
 						verifySSHPolicy(string(data), account.Username) == nil &&
 						clientReady(directory, p.sshKeyName()) && probeSSHPort(s.port) == nil
@@ -182,7 +192,7 @@ func readNetworkStatus(p profile) networkStatus {
 }
 
 func (s networkStatus) sshUnits() (service, socket string) {
-	if s.homelab {
+	if s.ubuntuServer {
 		return "ssh.service", "ssh.socket"
 	}
 	return "sshd.service", "sshd.socket"
@@ -213,7 +223,7 @@ func (s networkStatus) sshRows() []cardRow {
 	service, socket := s.sshUnits()
 	if !s.sshInstalled {
 		name := "openssh"
-		if s.homelab {
+		if s.ubuntuServer {
 			name = "openssh-server"
 		}
 		rows = append(rows, cardRow{colErr, "Pacote", name + " não instalado"})
@@ -228,7 +238,7 @@ func (s networkStatus) sshRows() []cardRow {
 	}
 	if s.sshEnabled {
 		rows = append(rows, cardRow{colOK, "Boot", service + " habilitado"})
-	} else if s.homelab && s.socketEnabled {
+	} else if s.ubuntuServer && s.socketEnabled {
 		rows = append(rows, cardRow{colOK, "Boot", socket + " habilitado"})
 	} else {
 		rows = append(rows, cardRow{colDim, "Boot", "não inicia no boot"})
@@ -249,9 +259,12 @@ func (s networkStatus) sshRows() []cardRow {
 }
 
 func (s networkStatus) firewallRows(compact bool) []cardRow {
-	lan := cardRow{colDim, "LAN", s.lan}
+	scope := cardRow{colDim, "LAN", s.lan}
+	if s.homeprod {
+		scope = cardRow{colDim, "VPS", "política do perfil: apenas SSH de entrada"}
+	}
 	if !s.ufwInstalled {
-		return []cardRow{{colErr, "Pacote", "ufw não instalado"}, lan}
+		return []cardRow{{colErr, "Pacote", "ufw não instalado"}, scope}
 	}
 	var rows []cardRow
 	switch {
@@ -266,9 +279,9 @@ func (s networkStatus) firewallRows(compact bool) []cardRow {
 		rows = append(rows, cardRow{colDim, "Política", fmt.Sprintf("entrada %s · saída %s", strings.ToLower(s.inputPolicy), strings.ToLower(s.outputPolicy))})
 	}
 	if s.rulesErr != nil {
-		return append(rows, cardRow{colWarn, "Regras", "sem permissão para ler as regras salvas do UFW"}, lan)
+		return append(rows, cardRow{colWarn, "Regras", "sem permissão para ler as regras salvas do UFW"}, scope)
 	}
-	if s.port != "" {
+	if s.port != "" && !s.homeprod {
 		if slices.ContainsFunc(s.rules, func(rule ufwRule) bool { return rule.dport == s.port && rule.comment == ufwSSHAllow }) {
 			rows = append(rows, cardRow{colOK, "SSH", "porta " + s.port + " liberada na LAN"})
 		} else {
@@ -276,7 +289,7 @@ func (s networkStatus) firewallRows(compact bool) []cardRow {
 		}
 	}
 	if compact {
-		return append(rows, lan)
+		return append(rows, scope)
 	}
 	if len(s.rules) == 0 {
 		rows = append(rows, cardRow{colDim, "Regras", "nenhuma"})
@@ -292,7 +305,7 @@ func (s networkStatus) firewallRows(compact bool) []cardRow {
 		}
 		rows = append(rows, cardRow{colDim, label, rule.description()})
 	}
-	return append(rows, lan)
+	return append(rows, scope)
 }
 
 type ufwRule struct {

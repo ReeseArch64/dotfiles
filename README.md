@@ -29,9 +29,18 @@ Em Desktop e Laptop, **Segurança → SSH** oferece estas ações.
 
 **Segurança → Proton Pass** exige que o Firefox já esteja instalado e que exista o diretório `~/.config/mozilla`. Instala `proton-pass-cli-bin` pelo yay, prepara o yay se precisar e executa `pass-cli login` no terminal. Se o pacote já estiver instalado, a ação inicia o login novamente.
 
-No perfil HomeProd, apenas **Sair** fica habilitado. Desktop e Laptop podem acessar os servidores quando suas chaves públicas estiverem autorizadas.
+Desktop e Laptop podem acessar os servidores quando suas chaves públicas estiverem autorizadas.
 
 Ao preparar um backup, a CLI garante que o usuário atual tenha acesso a `/mnt/backups` e aos subdiretórios usados pela ação. Usa `sudo` quando precisa corrigir a propriedade ou criar um diretório sem acesso de escrita no pai. Os backups da CLI são gravados em subpastas de `/mnt/backups/dotfiles`, com permissão `0700` para cada categoria.
+
+## HomeProd (VPS)
+
+O perfil `homeprod` habilita somente **Segurança → SSH**, **Segurança → Firewall** e **Sair**. As ações exigem Ubuntu e um usuário administrador não root com `sudo`.
+
+1. **Configurar SSH** instala OpenSSH quando necessário e autoriza a chave pública Ed25519 fornecida, sem remover as chaves existentes do administrador. Em outra sessão, teste essa chave e execute `sudo -v` antes de confirmar. A CLI limita o login a esse administrador por chave pública, desabilita senha e login como root e preserva a porta em uso. A configuração anterior vai para `/mnt/backups/dotfiles/SSHD`. Configurações com blocos `Match`, inclusive em arquivos incluídos, exigem revisão manual.
+2. **Configurar Firewall** deve ser executado de uma sessão SSH na VPS, após configurar o SSH por chave. Com confirmação, o UFW permite de qualquer origem apenas a porta TCP da sessão, em IPv4 e IPv6 (requer `IPV6=yes`). Remove as outras regras de entrada e as regras de encaminhamento do UFW, nega entrada e encaminhamento por padrão e permite saída por padrão, preservando regras de saída explícitas. HTTP/HTTPS não são exceções. Se uma etapa de aplicação falhar, a CLI tenta restaurar a configuração anterior do UFW.
+
+Mantenha a sessão original aberta e o console do provedor disponível. Teste uma nova conexão antes de sair. A CLI gerencia as regras de usuário e políticas padrão do UFW; confira separadamente o firewall do provedor, regras manuais de nftables/iptables (inclusive hooks do UFW) e portas publicadas por contêineres, que podem não passar pelas regras do UFW.
 
 ## Homelab
 

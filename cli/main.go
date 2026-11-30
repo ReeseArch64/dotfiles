@@ -63,6 +63,10 @@ func (p profile) sshKeyName() string {
 	}
 }
 
+func (p profile) isUbuntuServer() bool {
+	return p.prefix == "homelab" || p.prefix == "homeprod"
+}
+
 func main() {
 	hostname, _ := os.Hostname()
 	p := identifyProfile(hostname)

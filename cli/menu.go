@@ -126,7 +126,7 @@ func tick() tea.Cmd {
 }
 
 func (m model) Init() tea.Cmd {
-	if m.profile.sshKeyName() == "" && m.profile.prefix != "homelab" {
+	if m.profile.sshKeyName() == "" && !m.profile.isUbuntuServer() {
 		return tick()
 	}
 	return tea.Batch(tick(), m.loadStatus())
@@ -174,15 +174,21 @@ func (m model) menuItemAvailable(item menuItem) bool {
 	case item.goTo == screenServer || item.action == "homelab-dns" || item.action == "homelab-swap":
 		return homelab
 	case item.goTo == screenSecurity || item.goTo == screenSSH || item.action == "configure":
-		return workstation || homelab
+		return workstation || m.profile.isUbuntuServer()
 	case item.goTo == screenFirewall || item.action == "firewall":
-		return homelab || workstation && m.status.sshReady
+		return m.profile.isUbuntuServer() || workstation && m.status.sshReady
 	default:
 		return workstation
 	}
 }
 
 func screenItems(page screen, device profile) []menuItem {
+	firewallDesc := "Ativar o UFW e aplicar a política da LAN"
+	sshDesc := "Configurar SSH e gerenciar chaves autorizadas"
+	if device.prefix == "homeprod" {
+		firewallDesc = "Ativar o UFW e liberar só a porta SSH da sessão"
+		sshDesc = "Configurar o acesso à VPS por chave pública"
+	}
 	switch page {
 	case screenSystem:
 		return []menuItem{
@@ -281,8 +287,8 @@ func screenItems(page screen, device profile) []menuItem {
 		return []menuItem{{title: "Configurar Mise e instalar ferramentas", desc: "Aplicar o mise.toml e executar mise install", action: "setup-mise"}}
 	case screenSecurity:
 		return []menuItem{
-			{title: "SSH", desc: "Configurar SSH e gerenciar chaves autorizadas", goTo: screenSSH},
-			{title: "Firewall", desc: "Ativar o UFW e aplicar a política da LAN", goTo: screenFirewall},
+			{title: "SSH", desc: sshDesc, goTo: screenSSH},
+			{title: "Firewall", desc: firewallDesc, goTo: screenFirewall},
 			{title: "Proton Pass", desc: "Instalar a CLI e iniciar o login", goTo: screenProtonPass},
 		}
 	case screenProtonPass:
@@ -300,7 +306,7 @@ func screenItems(page screen, device profile) []menuItem {
 			{title: "Remover chave pública", desc: "Escolher e confirmar a remoção de uma chave", action: "remove"},
 		}
 	case screenFirewall:
-		return []menuItem{{title: "Configurar Firewall", desc: "Ativar o UFW e aplicar a política da LAN", action: "firewall"}}
+		return []menuItem{{title: "Configurar Firewall", desc: firewallDesc, action: "firewall"}}
 	case screenCasaOS:
 		return []menuItem{{title: "Instalar CasaOS", desc: "Executar o instalador oficial e preparar o acesso ao Docker", action: "homelab-casaos"}}
 	case screenWebBrowser:
@@ -342,7 +348,7 @@ func (m model) refresh() (model, tea.Cmd) {
 		request := m.statusRequest
 		return m, func() tea.Msg { return dockerStatusResult{request, readDockerStatus()} }
 	}
-	if m.profile.sshKeyName() != "" || m.profile.prefix == "homelab" {
+	if m.profile.sshKeyName() != "" || m.profile.isUbuntuServer() {
 		m.statusRequest++
 		return m, m.loadStatus()
 	}

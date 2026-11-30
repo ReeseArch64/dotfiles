@@ -7,6 +7,8 @@ func consoleActionForArgs(args []string) consoleAction {
 		return nil
 	}
 	switch args[0] {
+	case "--homeprod":
+		return func(p profile, c sshConsole) error { return runHomeProdAction(p, args[1:], c) }
 	case "--homelab":
 		return func(p profile, c sshConsole) error { return runHomelabAction(p, args[1:], c) }
 	case "--network":

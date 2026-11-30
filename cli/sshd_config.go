@@ -122,10 +122,25 @@ func dumpSSHConfig(commands sshCommands, prefix []string, extra ...string) (stri
 // Lê apenas a porta e os Includes da configuração original. Só assume o padrão
 // 22 se todos os arquivos puderem ser lidos e não houver Port explícito.
 func configuredSSHPort(path string) (string, error) {
+	var ports []string
+	if err := visitSSHConfig(path, func(fields []string) error {
+		if fields[0] == "port" {
+			ports = append(ports, strings.Join(fields, " "))
+		}
+		return nil
+	}); err != nil {
+		return "", err
+	}
+	if len(ports) == 0 {
+		return "22", nil
+	}
+	return effectiveSSHPort(strings.Join(ports, "\n"))
+}
+
+func visitSSHConfig(path string, visit func([]string) error) error {
 	base := filepath.Dir(path)
 	stack := map[string]bool{}
 	files := 0
-	var ports []string
 	var read func(string, int) error
 	read = func(path string, depth int) error {
 		path = filepath.Clean(path)
@@ -147,10 +162,10 @@ func configuredSSHPort(path string) (string, error) {
 			if len(fields) == 0 {
 				continue
 			}
-			switch fields[0] {
-			case "port":
-				ports = append(ports, strings.Join(fields, " "))
-			case "include":
+			if err := visit(fields); err != nil {
+				return fmt.Errorf("%s:%d: %w", path, number+1, err)
+			}
+			if fields[0] == "include" {
 				if len(fields) < 2 {
 					return fmt.Errorf("Include SSH sem caminho: %s:%d", path, number+1)
 				}
@@ -176,11 +191,5 @@ func configuredSSHPort(path string) (string, error) {
 		}
 		return nil
 	}
-	if err := read(path, 0); err != nil {
-		return "", err
-	}
-	if len(ports) == 0 {
-		return "22", nil
-	}
-	return effectiveSSHPort(strings.Join(ports, "\n"))
+	return read(path, 0)
 }

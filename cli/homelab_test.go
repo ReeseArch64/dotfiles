@@ -86,7 +86,7 @@ func TestHomelabSSHWaitsForAccessTest(t *testing.T) {
 		calls = append(calls, args[4])
 		return nil
 	}
-	if err := configureHomelabSSH(c, "alan"); err == nil || !strings.Contains(err.Error(), "adicionada para teste") {
+	if err := configureUbuntuServerSSH(c, "alan", identifyProfile("homelab")); err == nil || !strings.Contains(err.Error(), "autorizada para teste") {
 		t.Fatalf("teste deve interromper o endurecimento: %v", err)
 	}
 	if !slices.Equal(calls, []string{"prepare-ssh"}) {
@@ -124,7 +124,7 @@ func TestHardenHomelabSSHPreservesConfigurationAndRollsBack(t *testing.T) {
 			}}
 			backup := func(data []byte) (string, error) { return "backup", nil }
 			apply := func() error {
-				return hardenHomelabSSH(path, "alan", "192.168.1.4 42000 192.168.1.8 2222", commands, commands, backup)
+				return hardenUbuntuServerSSH(identifyProfile("homelab"), path, "alan", "192.168.1.4 42000 192.168.1.8 2222", commands, commands, backup)
 			}
 			if err := apply(); scenario == "reaplicar" {
 				if err != nil {
@@ -134,7 +134,7 @@ func TestHardenHomelabSSHPreservesConfigurationAndRollsBack(t *testing.T) {
 					t.Fatal(err)
 				}
 				data, err := os.ReadFile(path)
-				if err != nil || strings.Count(string(data), homelabSSHBegin) != 1 || !strings.HasSuffix(string(data), original) {
+				if err != nil || strings.Count(string(data), "# BEGIN Dotfiles Homelab SSH\n") != 1 || !strings.HasSuffix(string(data), original) {
 					t.Fatalf("configuração original ou bloco gerenciado incorreto: %s, %v", data, err)
 				}
 			} else {

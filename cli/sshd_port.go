@@ -32,27 +32,29 @@ func probeSSHPort(port string) error {
 		return errors.New("porta SSH inválida")
 	}
 	for _, host := range []string{"127.0.0.1", "::1"} {
-		connection, err := net.DialTimeout("tcp", net.JoinHostPort(host, port), 250*time.Millisecond)
-		if err != nil {
-			continue
-		}
-		_ = connection.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
-		reader := bufio.NewReaderSize(connection, 512)
-		found := false
-		for range 10 {
-			line, err := reader.ReadSlice('\n')
-			if err != nil {
-				break
-			}
-			if strings.HasPrefix(string(line), "SSH-2.0-") {
-				found = true
-				break
-			}
-		}
-		connection.Close()
-		if found {
+		if probeSSHAddress(host, port) {
 			return nil
 		}
 	}
 	return fmt.Errorf("porta %s não respondeu como servidor SSH local", port)
+}
+
+func probeSSHAddress(host, port string) bool {
+	connection, err := net.DialTimeout("tcp", net.JoinHostPort(host, port), 250*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	defer connection.Close()
+	_ = connection.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+	reader := bufio.NewReaderSize(connection, 512)
+	for range 10 {
+		line, err := reader.ReadSlice('\n')
+		if err != nil {
+			return false
+		}
+		if strings.HasPrefix(string(line), "SSH-2.0-") {
+			return true
+		}
+	}
+	return false
 }
