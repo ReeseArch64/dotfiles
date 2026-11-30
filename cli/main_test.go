@@ -236,7 +236,7 @@ func TestMenuStructureAndAvailability(t *testing.T) {
 		{"desktop", []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "Agentes de IA", "Programas", "Sair"}, []string{"SSH", "Firewall", "Proton Pass"}, []string{"Configurar SSH", "Criar chave SSH", "Chaves autorizadas"}},
 		{"laptop", []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "Agentes de IA", "Programas", "Sair"}, []string{"SSH", "Firewall", "Proton Pass"}, []string{"Configurar SSH", "Criar chave SSH", "Chaves autorizadas"}},
 		{"homelab", []string{"Sistema Operacional", "Segurança", "CasaOS", "Programas", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
-		{"homeprod", []string{"Segurança", "Preparar VPS", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
+		{"homeprod", []string{"Sistema Operacional", "Segurança", "Programação", "Programas", "Preparar VPS", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH", "Criar chave SSH"}},
 		{"unknown", []string{"Sair"}, nil, nil},
 	} {
 		t.Run(tt.hostname, func(t *testing.T) {
@@ -296,12 +296,12 @@ func TestMenuNavigationSkipsUnavailableItems(t *testing.T) {
 	if next.(model).screen != screenCasaOS {
 		t.Fatal("Enter não abriu CasaOS")
 	}
-	menu = newMenu("homeprod")
-	if got := menu.menuCursor(menu.items()); got != 1 {
-		t.Fatalf("seleção inicial deveria ser Segurança: %d", got)
+	menu = newMenuForOS("homeprod", "arch")
+	if got := menu.menuCursor(menu.items()); got != 0 {
+		t.Fatalf("seleção inicial deveria ser Sistema Operacional: %d", got)
 	}
-	if next, command := menu.handleKey("1"); command != nil || next.(model).screen != screenMain {
-		t.Fatal("atalho abriu Sistema Operacional desabilitado")
+	if next, command := menu.handleKey("3"); command != nil || next.(model).screen != screenMain {
+		t.Fatal("atalho abriu Navegador Web desabilitado")
 	}
 }
 

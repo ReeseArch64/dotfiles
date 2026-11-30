@@ -132,8 +132,9 @@ func dockerHasCredentials(configDir string, commands sshCommands) bool {
 }
 
 func runPrivilegedDocker(device profile) error {
-	if device.sshKeyName() == "" {
-		return errors.New("ação disponível nos perfis Desktop e Laptop")
+	homeprod := device.isHomeProdArch(systemOSID())
+	if device.sshKeyName() == "" && !homeprod {
+		return errors.New("ação disponível no Desktop, Laptop ou HomeProd Arch")
 	}
 	account, err := sudoAccount()
 	if err != nil {
@@ -147,12 +148,15 @@ func runPrivilegedDocker(device profile) error {
 	save := func(data []byte) (string, error) {
 		return saveBackupAsUser(context.Background(), account, data, "--docker-backup")
 	}
+	if homeprod {
+		return applyHomeProdDocker("/etc/docker", systemSSHCommands(), os.Stdout, save)
+	}
 	return applyDockerDaemon("/etc/docker", systemSSHCommands(), os.Stdout, save)
 }
 
 func writeDockerBackup(p profile) error {
-	if p.sshKeyName() == "" || os.Geteuid() == 0 {
-		return errors.New("execute o backup do Docker pelo menu Desktop ou Laptop como usuário normal")
+	if (p.sshKeyName() == "" && !p.isHomeProdArch(systemOSID())) || os.Geteuid() == 0 {
+		return errors.New("execute o backup do Docker pelo menu como usuário normal")
 	}
 	data, err := io.ReadAll(os.Stdin)
 	if err != nil {

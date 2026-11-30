@@ -7,7 +7,7 @@ A CLI identifica a máquina pelo hostname e mostra o ambiente e o autor no menu.
 | `desktop` | CachyOS · Niri · Noctalia Shell | `~/.ssh/id_desktop` |
 | `laptop` | CachyOS · Niri · Noctalia Shell | `~/.ssh/id_laptop` |
 | `homelab` | Ubuntu | |
-| `homeprod` | Arch Linux (VPS) | |
+| `homeprod` | Arch Linux (VPS) | `~/.ssh/id_homeprod` (saída) |
 
 O identificador pode aparecer como parte do hostname separada por hífen, como em `desktop-alan`. A CLI ignora maiúsculas e minúsculas. Nomes sem identificador ou com mais de um perfil aparecem como **Sem suporte**.
 
@@ -46,6 +46,15 @@ Antes de sair do root, abra uma sessão como `alsgy` (por exemplo, `su - alsgy` 
 4. **Segurança → Configurar Firewall** deve ser executado de uma sessão SSH na VPS, após configurar o SSH por chave. Com confirmação, o UFW permite de qualquer origem apenas a porta TCP da sessão, em IPv4 e IPv6 (requer `IPV6=yes`). Remove as outras regras de entrada e as regras de encaminhamento do UFW, nega entrada e encaminhamento por padrão e permite saída por padrão, preservando regras de saída explícitas. HTTP/HTTPS não são exceções. Se uma etapa de aplicação falhar, a CLI tenta restaurar a configuração anterior do UFW.
 
 Mantenha a sessão original aberta e o console do provedor disponível. Teste uma nova conexão antes de sair. A CLI gerencia as regras de usuário e políticas padrão do UFW; confira separadamente o firewall do provedor, regras manuais de nftables/iptables (inclusive hooks do UFW) e portas publicadas por contêineres, que podem não passar pelas regras do UFW.
+
+**Segurança → SSH → Criar chave SSH** gera a identidade Ed25519 **de saída** em `~/.ssh/id_homeprod`, sem sobrescrever chaves existentes nem mudar `authorized_keys`. Cadastre somente o arquivo `id_homeprod.pub` no serviço de destino. Para selecionar essa chave em uma conexão, use `ssh -o IdentitiesOnly=yes -i ~/.ssh/id_homeprod usuario@destino` ou um bloco `Host` específico no seu `~/.ssh/config`.
+
+No HomeProd com Arch, execute as demais ações como `alsgy`:
+
+- **Sistema Operacional → Fish e Fastfetch:** aplica modelos para SSH. O Fish só exibe a saudação em sessões interativas e ativa o Mise se estiver instalado. O Fastfetch usa o logotipo do Arch, ou a foto no Fish quando Chafa estiver disponível.
+- **Programas → Ferramentas Essenciais e Ferramentas de Terminal:** a primeira ação é a mesma de **Preparar VPS → Instalar pacotes básicos**. A segunda instala `bat`, `jq`, `ripgrep`, `fd`, `fzf`, `ncdu`, `eza`, `btop`, `tmux` e `tree` pelo Pacman, sem AUR ou ferramentas gráficas.
+- **Programação → Git, Mise e Login das CLIs:** preserva identidade e assinatura Git existentes; instala a configuração completa do Mise e habilita os logins individuais. Os logins que oferecem modo remoto usam código de dispositivo ou link no computador local. Outros serviços podem exigir token ou configuração adicional; nenhum login é iniciado automaticamente na instalação.
+- **Programação → Docker:** instala Docker, Compose, Buildx e LazyDocker. Valida `daemon.json` com publicação padrão em `127.0.0.1`, mas **não inicia nem habilita** o daemon ou o socket. Não inicia contêineres, não altera o firewall e não configura Cloudflare Tunnel. Se já houver serviço ou socket ativo ou habilitado, a configuração para e pede revisão. O `127.0.0.1` é um padrão, não um bloqueio para publicações explícitas; não use `-p 0.0.0.0:...` nem configure listeners públicos enquanto a VPS tiver de manter as portas fechadas.
 
 ## Homelab
 
@@ -150,7 +159,7 @@ No Desktop e Laptop, **Agentes de IA → Pi Agent → Configurar Pi Agent** prep
 
 ## Instalação
 
-O instalador baixa a última release para Linux `amd64`, verifica o SHA-256 e instala o binário em `~/.local/bin`. Prepara `~/.dotfiles` e adiciona os arquivos CachyOS e Ubuntu que estiverem faltando. Também atualiza os modelos originais do Fish da série `1.7.x`, do Mise das versões `1.10` a `1.22` e dos atalhos do Niri com Alacritty. O Go é necessário para compilar, e o OpenSSH é necessário ao gerar uma chave.
+O instalador baixa a última release para Linux `amd64`, verifica o SHA-256 e instala o binário em `~/.local/bin`. Prepara `~/.dotfiles` e adiciona os arquivos Arch, CachyOS e Ubuntu que estiverem faltando. Também atualiza os modelos originais do Fish da série `1.7.x`, do Mise das versões `1.10` a `1.22` e dos atalhos do Niri com Alacritty. O Go é necessário para compilar, e o OpenSSH é necessário ao gerar uma chave.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ReeseArch64/dotfiles/main/install.sh | sh
@@ -160,6 +169,6 @@ curl -fsSL https://raw.githubusercontent.com/ReeseArch64/dotfiles/main/install.s
 ## Desenvolvimento
 
 - [cli/](cli/) contém o módulo Go da CLI.
-- [cachyos/](cachyos/) e [ubuntu/](ubuntu/) contêm as configurações e os recursos de cada sistema.
+- [arch/](arch/), [cachyos/](cachyos/) e [ubuntu/](ubuntu/) contêm as configurações e os recursos de cada sistema.
 
 Execute `make test` para testar a CLI e `make cli` para compilar `bin/dotfiles`.

@@ -14,7 +14,7 @@ import (
 
 func TestDockerMenu(t *testing.T) {
 	for _, hostname := range []string{"desktop", "laptop", "homelab", "homeprod"} {
-		m := newMenu(hostname)
+		m := newMenuForOS(hostname, "arch")
 		m.screen = screenSystem
 		for _, item := range m.items() {
 			if item.goTo == screenDocker {
@@ -22,6 +22,16 @@ func TestDockerMenu(t *testing.T) {
 			}
 		}
 		m.screen = screenProgramming
+		if hostname == "homeprod" {
+			next, _ := m.handleKey("3")
+			docker := next.(model)
+			items := docker.items()
+			if docker.screen != screenDocker || len(items) != 1 || items[0].disabled ||
+				!slices.Equal(actionArgs(docker.profile.menuAction(items[0].action)), []string{"--homeprod", "setup-docker"}) {
+				t.Fatalf("menu Docker da VPS: %v", items)
+			}
+			continue
+		}
 		if m.profile.sshKeyName() == "" {
 			for _, item := range m.items() {
 				if item.goTo == screenDocker {

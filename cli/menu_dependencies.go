@@ -67,16 +67,18 @@ func dependencyCheck(page screen) func() string {
 }
 
 func (m model) dependencyBlock(item menuItem) string {
-	if m.profile.sshKeyName() == "" {
+	workstation := m.profile.sshKeyName() != ""
+	_, login := miseLoginForScreen(m.screen)
+	if !workstation && !(m.profile.isHomeProdArch(m.osID) && login) {
 		return ""
 	}
-	if item.goTo == screenFirewall || item.action == "firewall" {
+	if workstation && (item.goTo == screenFirewall || item.action == "firewall") {
 		if !m.status.sshReady {
 			return "Requer SSH configurado"
 		}
 		return ""
 	}
-	if item.action == "setup-docker" {
+	if workstation && item.action == "setup-docker" {
 		if !m.docker.loaded {
 			return "Verificando requisitos…"
 		}

@@ -16,8 +16,8 @@ var misePackages = []string{
 }
 
 func runMiseSetup(p profile, console sshConsole) error {
-	if p.sshKeyName() == "" || os.Geteuid() == 0 {
-		return errors.New("configure o Mise pelo menu Desktop ou Laptop como usuário normal")
+	if (p.sshKeyName() == "" && !p.isHomeProdArch(systemOSID())) || os.Geteuid() == 0 {
+		return errors.New("configure o Mise no Desktop, Laptop ou HomeProd Arch como usuário normal")
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {

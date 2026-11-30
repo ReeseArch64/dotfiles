@@ -51,7 +51,8 @@ func TestConfigureGitUsesLocalSigningKey(t *testing.T) {
 	}
 	console := sshConsole{home: home, output: &bytes.Buffer{}, commands: commands}
 	assets := filepath.Join("..", "cachyos", "git")
-	if err := configureGit(console, config, assets, "desktop-test"); err != nil {
+	location := backupLocation{path: filepath.Join(t.TempDir(), "Git")}
+	if err := configureGit(console, config, assets, "desktop-test", false, location); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(packages, []string{"git", "gnupg", "lazygit", "git-delta", "git-lfs", "neovim", "openssh", "git-ignore-bin"}) {
@@ -74,8 +75,51 @@ func TestConfigureGitUsesLocalSigningKey(t *testing.T) {
 	run("git", "-C", repo, "tag", "-a", "v0.0.1", "-m", "test")
 	run("git", "-C", repo, "verify-commit", "HEAD")
 	run("git", "-C", repo, "verify-tag", "v0.0.1")
-	if err := configureGit(console, config, assets, "desktop-test"); err != nil {
+	if err := configureGit(console, config, assets, "desktop-test", false, location); err != nil {
 		t.Fatalf("reaplicação: %v", err)
+	}
+}
+
+func TestHomeProdGitPreservesIdentityAndSSHSigner(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git necessário")
+	}
+	home := t.TempDir()
+	config := filepath.Join(home, ".config")
+	global := filepath.Join(home, ".gitconfig")
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", config)
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CONFIG_COUNT", "0")
+	sdkTestFile(t, global, "[user]\nname = Nome da VPS\nemail = vps@example.com\nsigningkey = ~/.ssh/id_homeprod.pub\n[gpg]\nformat = ssh\n[gpg \"ssh\"]\nprogram = /usr/bin/ssh-keygen\n")
+	commands := systemSSHCommands()
+	capture := commands.capture
+	commands.capture = func(input string, args ...string) (string, error) {
+		switch args[0] {
+		case "pacman":
+			if args[2] == "git-ignore-bin" {
+				t.Fatal("consultou pacote AUR no HomeProd")
+			}
+			return "instalado", nil
+		case "gpg":
+			t.Fatal("tentou trocar a assinatura SSH por GPG")
+		}
+		return capture(input, args...)
+	}
+	console := sshConsole{home: home, output: &bytes.Buffer{}, commands: commands}
+	location := backupLocation{path: filepath.Join(t.TempDir(), "Git")}
+	if err := configureGit(console, config, filepath.Join("..", "cachyos", "git"), "homeprod-test", true, location); err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{
+		"user.name": "Nome da VPS", "user.email": "vps@example.com", "user.signingkey": "~/.ssh/id_homeprod.pub",
+		"gpg.format": "ssh", "gpg.ssh.program": "/usr/bin/ssh-keygen",
+	} {
+		got, err := capture("", "git", "config", "--global", "--get", key)
+		if err != nil || strings.TrimSpace(got) != want {
+			t.Fatalf("%s: %q, %v", key, got, err)
+		}
 	}
 }
 

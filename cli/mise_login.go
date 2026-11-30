@@ -59,9 +59,41 @@ func (login miseLogin) commandLine() string {
 	return strings.Join(login.argv, " ")
 }
 
+func (login miseLogin) forProfile(device profile) miseLogin {
+	if device.prefix != "homeprod" {
+		return login
+	}
+	var flags []string
+	switch login.page {
+	case screenLoginAWS:
+		flags = []string{"--remote"}
+	case screenLoginGCloud:
+		flags = []string{"--no-launch-browser"}
+	case screenLoginAzure:
+		flags = []string{"--use-device-code"}
+	case screenLoginRailway:
+		flags = []string{"--browserless"}
+	case screenLoginGitHub:
+		flags = []string{"--skip-ssh-key"}
+	case screenLoginGitLab:
+		flags = []string{"--device"}
+	case screenLoginHeroku:
+		flags = []string{"--interactive"}
+	case screenLoginFirebase:
+		flags = []string{"--no-localhost"}
+	case screenLoginWrangler:
+		flags = []string{"--device"}
+	case screenLoginCodex:
+		flags = []string{"--device-auth"}
+	}
+	login.argv = append(slices.Clone(login.argv), flags...)
+	return login
+}
+
 func runMiseLogin(device profile, name string, console sshConsole) error {
-	if device.sshKeyName() == "" || os.Geteuid() == 0 {
-		return errors.New("execute o login pelo menu Programação do Desktop ou Laptop como usuário normal")
+	homeprod := device.isHomeProdArch(systemOSID())
+	if (!homeprod && device.sshKeyName() == "") || os.Geteuid() == 0 {
+		return errors.New("execute o login no Desktop, Laptop ou HomeProd Arch como usuário normal")
 	}
 	for _, login := range miseLogins {
 		if login.argv[0] != name {
@@ -72,7 +104,10 @@ func runMiseLogin(device profile, name string, console sshConsole) error {
 			return err
 		}
 		console.home = home
-		return login.run(&console)
+		if homeprod {
+			fmt.Fprintln(console.output, "Se o login mostrar um link ou código, abra-o no navegador do seu computador. Alguns serviços exigem token ou autorização adicional para ambientes sem navegador.")
+		}
+		return login.forProfile(device).run(&console)
 	}
 	return errors.New("CLI de login inválida")
 }

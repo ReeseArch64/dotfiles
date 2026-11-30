@@ -15,7 +15,7 @@ import (
 
 func TestMiseLoginMenus(t *testing.T) {
 	for _, hostname := range []string{"desktop", "laptop", "homelab", "homeprod"} {
-		menu := newMenu(hostname)
+		menu := newMenuForOS(hostname, "arch")
 		menu.screen = screenProgramming
 		items := menu.items()
 		index := slices.IndexFunc(items, func(item menuItem) bool { return item.goTo == screenMiseLogins })
@@ -23,7 +23,7 @@ func TestMiseLoginMenus(t *testing.T) {
 			t.Fatalf("submenu de login ausente para %s", hostname)
 		}
 		entry := items[index]
-		supported := hostname == "desktop" || hostname == "laptop"
+		supported := hostname == "desktop" || hostname == "laptop" || hostname == "homeprod"
 		if entry.disabled == supported {
 			t.Fatalf("submenu de login para %s: %+v", hostname, entry)
 		}
@@ -57,6 +57,22 @@ func TestMiseLoginMenus(t *testing.T) {
 		view := last.(model).View()
 		if !strings.Contains(view, "npm login") || lipgloss.Height(view) != list.height {
 			t.Fatalf("último login não aparece no terminal compacto: %s", view)
+		}
+	}
+}
+
+func TestHomeProdMiseLoginUsesRemoteFlags(t *testing.T) {
+	p := identifyProfile("homeprod")
+	for page, flag := range map[screen]string{
+		screenLoginAWS: "--remote", screenLoginGCloud: "--no-launch-browser", screenLoginAzure: "--use-device-code",
+		screenLoginRailway: "--browserless", screenLoginGitHub: "--skip-ssh-key", screenLoginGitLab: "--device",
+		screenLoginHeroku: "--interactive", screenLoginFirebase: "--no-localhost", screenLoginWrangler: "--device",
+		screenLoginCodex: "--device-auth",
+	} {
+		login, _ := miseLoginForScreen(page)
+		if slices.Contains(login.argv, flag) || !slices.Equal(login.forProfile(p).argv, append(slices.Clone(login.argv), flag)) ||
+			!slices.Equal(login.forProfile(identifyProfile("desktop")).argv, login.argv) {
+			t.Fatalf("opção remota de %s: %v", login.title, login.forProfile(p).argv)
 		}
 	}
 }

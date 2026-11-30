@@ -33,7 +33,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           mkdir dist
-          tar -czf dist/dotfiles-linux-amd64.tar.gz bin/dotfiles cachyos ubuntu
+          tar -czf dist/dotfiles-linux-amd64.tar.gz bin/dotfiles arch cachyos ubuntu
           cd dist
           sha256sum dotfiles-linux-amd64.tar.gz > dotfiles-linux-amd64.tar.gz.sha256
       - uses: actions/upload-artifact@v7

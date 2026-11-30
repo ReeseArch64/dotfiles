@@ -163,13 +163,16 @@ func (m model) items() []menuItem {
 }
 
 func (m model) menuItemAvailable(item menuItem) bool {
+	if m.profile.isHomeProdArch(m.osID) && homeProdMenuItem(m.screen, item) {
+		return true
+	}
 	workstation := m.profile.sshKeyName() != ""
 	homelab := m.profile.prefix == "homelab"
 	switch {
 	case item.quit:
 		return true
 	case item.goTo == screenVPSSetup || item.action == "homeprod-packages" || item.action == "homeprod-user":
-		return m.profile.prefix == "homeprod" && m.osID == "arch"
+		return m.profile.isHomeProdArch(m.osID)
 	case item.goTo == screenCasaOS || item.action == "homelab-casaos":
 		return homelab
 	case item.goTo == screenSystem || item.goTo == screenPrograms:
@@ -197,9 +200,11 @@ func (m model) menuItemAvailable(item menuItem) bool {
 func screenItems(page screen, device profile) []menuItem {
 	firewallDesc := "Ativar o UFW e aplicar a política da LAN"
 	sshDesc := "Configurar SSH e gerenciar chaves autorizadas"
+	keyDesc := "Gerar um par de chaves Ed25519"
 	if device.prefix == "homeprod" {
 		firewallDesc = "Ativar o UFW e liberar só a porta SSH da sessão"
-		sshDesc = "Configurar o acesso à VPS por chave pública"
+		sshDesc = "Configurar o acesso à VPS ou criar a chave de saída"
+		keyDesc = "Gerar ~/.ssh/id_homeprod para acessar outros serviços"
 	}
 	switch page {
 	case screenVPSSetup:
@@ -255,6 +260,9 @@ func screenItems(page screen, device profile) []menuItem {
 	case screenDrivers:
 		return []menuItem{{title: "Instalar headers e utilitários gráficos", action: "drivers"}}
 	case screenDocker:
+		if device.prefix == "homeprod" {
+			return []menuItem{{title: "Preparar Docker e Compose", desc: "Configurar sem iniciar o serviço nem publicar portas", action: "setup-docker"}}
+		}
 		return []menuItem{
 			{title: "Configurar Docker", desc: "Instalar Docker, Compose, Buildx, Machine e LazyDocker", action: "setup-docker"},
 			{title: "Ambiente Sandbox", desc: "Criar um Distrobox Arch Linux com Docker", action: "setup-distrobox"},
@@ -279,6 +287,8 @@ func screenItems(page screen, device profile) []menuItem {
 		}
 		if device.sshKeyName() != "" {
 			items = append(items, menuItem{title: "Docker", desc: "Instalar pacotes, ativar o serviço e autenticar", goTo: screenDocker})
+		} else if device.prefix == "homeprod" {
+			items = append(items, menuItem{title: "Docker", desc: "Preparar Docker e Compose sem abrir portas", goTo: screenDocker})
 		}
 		return append(items,
 			menuItem{title: screenTitles[screenMiseLogins], desc: "Autenticar nas ferramentas instaladas pelo Mise", goTo: screenMiseLogins},
@@ -295,7 +305,7 @@ func screenItems(page screen, device profile) []menuItem {
 	case screenMiseLogins:
 		items := make([]menuItem, 0, len(miseLogins))
 		for _, login := range miseLogins {
-			items = append(items, menuItem{title: login.title, desc: login.commandLine(), goTo: login.page})
+			items = append(items, menuItem{title: login.title, desc: login.forProfile(device).commandLine(), goTo: login.page})
 		}
 		return items
 	case screenGit:
@@ -313,7 +323,7 @@ func screenItems(page screen, device profile) []menuItem {
 	case screenSSH:
 		return []menuItem{
 			{title: "Configurar SSH", desc: "Configurar o acesso por chave pública", action: "configure"},
-			{title: "Criar chave SSH", desc: "Gerar um par de chaves Ed25519", action: "generate"},
+			{title: "Criar chave SSH", desc: keyDesc, action: "generate"},
 			{title: "Chaves autorizadas", desc: "Adicionar, visualizar e remover chaves públicas", goTo: screenSSHKeys},
 		}
 	case screenSSHKeys:
@@ -332,7 +342,7 @@ func screenItems(page screen, device profile) []menuItem {
 		return nil
 	}
 	if login, ok := miseLoginForScreen(page); ok {
-		return []menuItem{{title: "Fazer login", desc: login.commandLine(), action: "mise-login-" + login.argv[0]}}
+		return []menuItem{{title: "Fazer login", desc: login.forProfile(device).commandLine(), action: "mise-login-" + login.argv[0]}}
 	}
 	items := []menuItem{
 		{title: "Sistema Operacional", desc: "Configurar o sistema e a aparência", goTo: screenSystem},
@@ -361,6 +371,9 @@ func (m model) refresh() (model, tea.Cmd) {
 		m.dependency = dependencyResult{}
 		request := m.statusRequest
 		return m, func() tea.Msg { return dependencyResult{request, check()} }
+	}
+	if m.screen == screenDocker && m.profile.isHomeProdArch(m.osID) {
+		return m, nil
 	}
 	if m.screen == screenDocker {
 		m.docker = dockerStatus{}

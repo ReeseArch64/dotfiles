@@ -15,7 +15,10 @@ func TestHomeProdSecurityRoutes(t *testing.T) {
 	menu := newMenuForOS("homeprod-alan", "arch")
 	next, _ := menu.handleKey("2")
 	security := next.(model)
-	for _, tt := range []struct{ key, action string }{{"1", "ssh"}, {"2", "firewall"}} {
+	for _, tt := range []struct {
+		key     string
+		actions []string
+	}{{"1", []string{"ssh", "generate"}}, {"2", []string{"firewall"}}} {
 		next, _ := security.handleKey(tt.key)
 		m := next.(model)
 		var enabled []menuItem
@@ -24,12 +27,14 @@ func TestHomeProdSecurityRoutes(t *testing.T) {
 				enabled = append(enabled, item)
 			}
 		}
-		if len(enabled) != 1 {
-			t.Fatalf("menu %s: %v", tt.action, enabled)
+		if len(enabled) != len(tt.actions) {
+			t.Fatalf("menu %v: %v", tt.actions, enabled)
 		}
-		args := actionArgs(m.profile.menuAction(enabled[0].action))
-		if !slices.Equal(args, []string{"--homeprod", tt.action}) || consoleActionForArgs(args) == nil {
-			t.Fatalf("rota %s: %v", tt.action, args)
+		for i, action := range tt.actions {
+			args := actionArgs(m.profile.menuAction(enabled[i].action))
+			if !slices.Equal(args, []string{"--homeprod", action}) || consoleActionForArgs(args) == nil {
+				t.Fatalf("rota %s: %v", action, args)
+			}
 		}
 	}
 	for _, hostname := range []string{"homelab", "desktop", "laptop", "unknown"} {

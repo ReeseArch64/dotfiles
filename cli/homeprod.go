@@ -13,17 +13,19 @@ func runHomeProdAction(device profile, args []string, console sshConsole) error 
 	osID := systemOSID()
 	if len(args) == 1 {
 		switch args[0] {
-		case "packages", "user", "apply-user":
+		case "packages", "user", "apply-user", "generate", "setup-fish", "setup-fastfetch", "terminal-tools", "setup-docker":
 			if osID != "arch" {
-				return errors.New("preparar a VPS exige Arch Linux (ID=arch em /etc/os-release)")
+				return errors.New("esta ação do HomeProd exige Arch Linux (ID=arch em /etc/os-release)")
 			}
 			switch args[0] {
 			case "packages":
 				return installHomeProdBase(&console, os.Geteuid() == 0)
 			case "user":
 				return configureHomeProdUser(&console)
-			default:
+			case "apply-user":
 				return runHomeProdUserSetup(&console)
+			default:
+				return runHomeProdTools(&console, args[0])
 			}
 		}
 	}

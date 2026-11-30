@@ -12,8 +12,9 @@ import (
 var gitPackages = []string{"git", "gnupg", "lazygit", "git-delta", "git-lfs", "neovim", "openssh"}
 
 func runGitSetup(p profile, console sshConsole) error {
-	if p.sshKeyName() == "" || os.Geteuid() == 0 {
-		return errors.New("configure o Git pelo menu Desktop ou Laptop como usuário normal")
+	homeprod := p.isHomeProdArch(systemOSID())
+	if (!homeprod && p.sshKeyName() == "") || os.Geteuid() == 0 {
+		return errors.New("configure o Git no Desktop, Laptop ou HomeProd Arch como usuário normal")
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -39,13 +40,17 @@ func runGitSetup(p profile, console sshConsole) error {
 	}
 
 	console.home = home
-	fmt.Fprintln(console.output, "Instalar os pacotes do Git e aplicar os quatro arquivos globais de configuração.")
-	fmt.Fprintln(console.output, "Pacotes:", strings.Join(append(slices.Clone(gitPackages), "git-ignore-bin"), ", "))
+	packages := gitPackages
+	if !homeprod {
+		packages = append(slices.Clone(packages), "git-ignore-bin")
+	}
+	fmt.Fprintln(console.output, "Instalar os pacotes do Git e aplicar a configuração global.")
+	fmt.Fprintln(console.output, "Pacotes:", strings.Join(packages, ", "))
 	fmt.Fprintln(console.output, "Os arquivos substituídos recebem backup em", filepath.Join(backupRoot, "Git"))
-	return configureGit(console, config, assets, hostname)
+	return configureGit(console, config, assets, hostname, homeprod, managedBackup("Git", console.commands.interactive))
 }
 
-func configureGit(console sshConsole, config, assets, hostname string) error {
+func configureGit(console sshConsole, config, assets, hostname string, homeprod bool, location backupLocation) error {
 	files, err := gitFiles(console.home, config, assets)
 	if err != nil {
 		return err
@@ -59,7 +64,7 @@ func configureGit(console sshConsole, config, assets, hostname string) error {
 		return err
 	}
 	installer := newPackageInstaller(&console)
-	if !installer.installed("git-ignore-bin") {
+	if !homeprod && !installer.installed("git-ignore-bin") {
 		if err := installer.ensureYay(); err != nil {
 			return err
 		}
@@ -82,16 +87,46 @@ func configureGit(console sshConsole, config, assets, hostname string) error {
 	if err != nil {
 		return err
 	}
+	global := func(key string) string {
+		value, _ := capture("", "git", "config", "--global", "--includes", "--get", key)
+		return strings.TrimSpace(value)
+	}
+	if homeprod {
+		if local := global("user.name"); local != "" {
+			name = local
+		}
+		if local := global("user.email"); local != "" {
+			email = local
+		}
+		for _, i := range []int{0, 3} {
+			if err := sshRegular(files[i].path, true); err != nil {
+				return err
+			}
+			local, err := os.ReadFile(files[i].path)
+			if err == nil {
+				files[i].contents = local
+			} else if !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+		}
+	}
 	for _, value := range []string{name, email, hostname} {
 		if value == "" || strings.ContainsAny(value, "\r\n\x00<>()") {
 			return errors.New("identidade Git inválida para a chave GPG")
 		}
 	}
 
-	previous, _ := capture("", "git", "config", "--global", "--includes", "--get", "user.signingkey")
-	signingKey, err := gitSigningKey(console, name, email, hostname, strings.TrimSpace(previous))
-	if err != nil {
-		return err
+	signingKey := global("user.signingkey")
+	var format string
+	if homeprod {
+		format = global("gpg.format")
+	}
+	preserveSigner := homeprod && (signingKey != "" || (format != "" && format != "openpgp"))
+	if !preserveSigner {
+		signingKey, err = gitSigningKey(console, name, email, hostname, signingKey)
+		if err != nil {
+			return err
+		}
 	}
 	staging, err := os.MkdirTemp("", "dotfiles-git-config-*")
 	if err != nil {
@@ -102,19 +137,38 @@ func configureGit(console sshConsole, config, assets, hostname string) error {
 	if err := os.WriteFile(candidate, files[0].contents, 0600); err != nil {
 		return err
 	}
-	if _, err := capture("", "git", "config", "--file", candidate, "--replace-all", "user.signingkey", signingKey); err != nil {
-		return err
+	type setting struct{ key, value string }
+	var settings []setting
+	if signingKey != "" {
+		settings = append(settings, setting{"user.signingkey", signingKey})
+	}
+	if homeprod {
+		settings = append(settings, setting{"user.name", name}, setting{"user.email", email})
+		if preserveSigner && format != "" {
+			settings = append(settings, setting{"gpg.format", format})
+		} else if !preserveSigner {
+			settings = append(settings, setting{"gpg.format", "openpgp"}, setting{"commit.gpgsign", "true"}, setting{"tag.gpgsign", "true"})
+		}
+	}
+	for _, s := range settings {
+		if _, err := capture("", "git", "config", "--file", candidate, "--replace-all", s.key, s.value); err != nil {
+			return err
+		}
 	}
 	files[0].contents, err = os.ReadFile(candidate)
 	if err != nil {
 		return err
 	}
-	backup, err := applyConfigFiles(files, managedBackup("Git", console.commands.interactive), "git")
+	backup, err := applyConfigFiles(files, location, "git")
 	if backup != "" {
 		fmt.Fprintln(console.output, "Backup do Git:", backup)
 	}
 	if err == nil {
-		fmt.Fprintln(console.output, "Git configurado com a chave GPG", signingKey)
+		if preserveSigner {
+			fmt.Fprintln(console.output, "Git configurado. A assinatura existente foi preservada.")
+		} else {
+			fmt.Fprintln(console.output, "Git configurado com a chave GPG", signingKey)
+		}
 	}
 	return err
 }

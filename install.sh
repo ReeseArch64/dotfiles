@@ -29,7 +29,7 @@ main() {
 
     if [ -d "$dotfiles_dir" ]; then
         printf 'Mantendo os arquivos existentes em %s.\n' "$dotfiles_dir"
-        for environment in cachyos ubuntu; do
+        for environment in arch cachyos ubuntu; do
             if [ -d "package/$environment" ]; then
                 mkdir -p "$dotfiles_dir/$environment"
                 cp -Rn -- "package/$environment/." "$dotfiles_dir/$environment/"
@@ -75,7 +75,7 @@ main() {
         exit 1
     else
         mkdir data
-        for environment in cachyos ubuntu; do
+        for environment in arch cachyos ubuntu; do
             if [ -d "package/$environment" ]; then
                 mv "package/$environment" data/
             else

@@ -9,7 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-const version = "1.38.0"
+const version = "1.39.0"
 
 type profile struct {
 	prefix      string
@@ -61,6 +61,10 @@ func (p profile) sshKeyName() string {
 	default:
 		return ""
 	}
+}
+
+func (p profile) isHomeProdArch(osID string) bool {
+	return p.prefix == "homeprod" && osID == "arch"
 }
 
 func (p profile) isServer() bool {
