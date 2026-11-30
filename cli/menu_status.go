@@ -37,19 +37,19 @@ func renderCard(rows []cardRow, width int) string {
 }
 
 type networkStatus struct {
-	loaded, sshReady            bool
-	sshInstalled, sshActive     bool
-	sshEnabled, socketActive    bool
-	ubuntuServer, socketEnabled bool
-	homeprod                    bool
-	ufwInstalled, ufwEnabled    bool
-	ufwActive                   bool
-	port, password, root        string
-	keys                        int
-	address, lan                string
-	inputPolicy, outputPolicy   string
-	rules                       []ufwRule
-	rulesErr                    error
+	loaded, sshReady          bool
+	sshInstalled, sshActive   bool
+	sshEnabled, socketActive  bool
+	socketEnabled, homeprod   bool
+	serverOS                  string
+	ufwInstalled, ufwEnabled  bool
+	ufwActive                 bool
+	port, password, root      string
+	keys                      int
+	address, lan              string
+	inputPolicy, outputPolicy string
+	rules                     []ufwRule
+	rulesErr                  error
 }
 
 type dockerStatusResult struct {
@@ -111,7 +111,7 @@ func (s dockerStatus) rows() []cardRow {
 	return append(rows, service, boot, group)
 }
 
-func readNetworkStatus(p profile) networkStatus {
+func readNetworkStatus(p profile, osID string) networkStatus {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	commands := sshCommandsWithContext(ctx)
@@ -119,12 +119,14 @@ func readNetworkStatus(p profile) networkStatus {
 	_, ufwErr := exec.LookPath("ufw")
 	s := networkStatus{
 		loaded:       true,
-		ubuntuServer: p.isUbuntuServer(),
 		homeprod:     p.prefix == "homeprod",
 		sshInstalled: sshErr == nil,
 		ufwInstalled: ufwErr == nil,
 		address:      "nenhuma interface de rede ativa",
 		lan:          "não detectada",
+	}
+	if p.isServer() {
+		s.serverOS = osID
 	}
 	if s.homeprod {
 		s.address = "use uma sessão SSH na VPS"
@@ -150,8 +152,10 @@ func readNetworkStatus(p profile) networkStatus {
 		service, socket := s.sshUnits()
 		s.sshActive = isActive(service, commands)
 		s.sshEnabled = isEnabled(service, commands)
-		s.socketActive = isActive(socket, commands)
-		s.socketEnabled = isEnabled(socket, commands)
+		if socket != "" {
+			s.socketActive = isActive(socket, commands)
+			s.socketEnabled = isEnabled(socket, commands)
+		}
 		if data, err := os.ReadFile("/etc/ssh/sshd_config"); err == nil {
 			if s.port == "" {
 				s.port, _ = configuredSSHPort("/etc/ssh/sshd_config")
@@ -171,7 +175,7 @@ func readNetworkStatus(p profile) networkStatus {
 				directory := filepath.Join(account.HomeDir, ".ssh")
 				if authorized, err := readAuthorizedKeys(filepath.Join(directory, "authorized_keys"), commands); err == nil {
 					s.keys = len(authorized.indices)
-					s.sshReady = !s.ubuntuServer && s.sshActive && s.sshEnabled && !s.socketActive &&
+					s.sshReady = !p.isServer() && s.sshActive && s.sshEnabled && !s.socketActive &&
 						!s.socketEnabled && s.port != "" &&
 						verifySSHPolicy(string(data), account.Username) == nil &&
 						clientReady(directory, p.sshKeyName()) && probeSSHPort(s.port) == nil
@@ -192,8 +196,8 @@ func readNetworkStatus(p profile) networkStatus {
 }
 
 func (s networkStatus) sshUnits() (service, socket string) {
-	if s.ubuntuServer {
-		return "ssh.service", "ssh.socket"
+	if s.serverOS != "" {
+		return serverSSHUnits(s.serverOS)
 	}
 	return "sshd.service", "sshd.socket"
 }
@@ -223,7 +227,7 @@ func (s networkStatus) sshRows() []cardRow {
 	service, socket := s.sshUnits()
 	if !s.sshInstalled {
 		name := "openssh"
-		if s.ubuntuServer {
+		if s.serverOS == "ubuntu" {
 			name = "openssh-server"
 		}
 		rows = append(rows, cardRow{colErr, "Pacote", name + " não instalado"})
@@ -238,7 +242,7 @@ func (s networkStatus) sshRows() []cardRow {
 	}
 	if s.sshEnabled {
 		rows = append(rows, cardRow{colOK, "Boot", service + " habilitado"})
-	} else if s.ubuntuServer && s.socketEnabled {
+	} else if s.serverOS == "ubuntu" && s.socketEnabled {
 		rows = append(rows, cardRow{colOK, "Boot", socket + " habilitado"})
 	} else {
 		rows = append(rows, cardRow{colDim, "Boot", "não inicia no boot"})

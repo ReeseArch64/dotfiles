@@ -34,7 +34,7 @@ func runHomelabAction(device profile, args []string, console sshConsole) error {
 		if args[0] == "save-backup" {
 			return writeHomelabBackup(args[1])
 		}
-		return runPrivilegedUbuntuServer(device, args[0], args[1])
+		return runPrivilegedServerAction(device, "ubuntu", args[0], args[1])
 	}
 	if len(args) != 1 || os.Geteuid() == 0 {
 		return errors.New("execute a ação pelo menu Homelab como usuário administrador sem sudo")
@@ -46,7 +46,7 @@ func runHomelabAction(device profile, args []string, console sshConsole) error {
 	console.home = account.HomeDir
 	switch args[0] {
 	case "ssh":
-		err = configureUbuntuServerSSH(&console, account.Username, device)
+		err = configureServerSSH(&console, account.Username, device, "ubuntu")
 	case "firewall":
 		err = configureHomelabFirewall(&console)
 	case "casaos":
@@ -65,7 +65,7 @@ func runHomelabAction(device profile, args []string, console sshConsole) error {
 	return err
 }
 
-func runPrivilegedUbuntuServer(device profile, action, connection string) error {
+func runPrivilegedServerAction(device profile, osID, action, connection string) error {
 	account, err := sudoAccount()
 	if err != nil {
 		return err
@@ -93,10 +93,10 @@ func runPrivilegedUbuntuServer(device profile, action, connection string) error 
 	}
 	switch action {
 	case "prepare-ssh":
-		return prepareHomelabSSH(commands)
+		return prepareServerSSH(commands, osID)
 	case "harden-ssh":
 		backup := func(data []byte) (string, error) { return backupSSHDAsUser(ctx, account, data) }
-		return hardenUbuntuServerSSH(device, sshConfig, account.Username, connection, commands, systemSSHCommands(), backup)
+		return hardenServerSSH(device, osID, sshConfig, account.Username, connection, commands, systemSSHCommands(), backup)
 	case "apply-dns":
 		return homelabDNSPaths().apply(commands, systemSSHCommands(), homelabBackupAsUser(ctx, account, "DNS"))
 	case "apply-swap":
@@ -136,10 +136,10 @@ func configureHomelabSystem(c *sshConsole, category, action, description string)
 }
 
 func (c *sshConsole) homelabPrivileged(action string) error {
-	return c.ubuntuServerPrivileged("homelab", action)
+	return c.serverPrivileged("homelab", action)
 }
 
-func (c *sshConsole) ubuntuServerPrivileged(profileID, action string) error {
+func (c *sshConsole) serverPrivileged(profileID, action string) error {
 	executable, err := os.Executable()
 	if err != nil {
 		return err

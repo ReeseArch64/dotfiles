@@ -294,7 +294,7 @@ func saveBackupAsUser(ctx context.Context, account *user.User, contents []byte, 
 }
 
 func writeSSHDBackup(p profile) error {
-	if (p.sshKeyName() == "" && !p.isUbuntuServer()) || os.Geteuid() == 0 {
+	if (p.sshKeyName() == "" && !p.isServer()) || os.Geteuid() == 0 {
 		return errors.New("execute o backup do SSHD pelo menu como usuário normal")
 	}
 	data, err := io.ReadAll(os.Stdin)

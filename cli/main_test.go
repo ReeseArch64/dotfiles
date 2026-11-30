@@ -27,7 +27,7 @@ func TestMenuSelectsSSHKeyByHostname(t *testing.T) {
 	}{
 		{"desktop-alan", "id_desktop", "CachyOS · Niri · Noctalia Shell · by ReeseArch64 · Desktop"},
 		{"LAPTOP-ALAN", "id_laptop", "CachyOS · Niri · Noctalia Shell · by ReeseArch64 · Laptop"},
-		{"homeprod-alan", "", "Ubuntu · by ReeseArch64 · HomeProd"},
+		{"homeprod-alan", "", "Arch Linux · by ReeseArch64 · HomeProd"},
 		{"homelab", "", "Ubuntu · by ReeseArch64 · Homelab"},
 		{"HOMELAB-ALAN", "", "Ubuntu · by ReeseArch64 · Homelab"},
 		{"desktop-laptop", "", "Sem suporte · by ReeseArch64"},
@@ -36,7 +36,7 @@ func TestMenuSelectsSSHKeyByHostname(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.hostname, func(t *testing.T) {
-			m := newMenu(tt.hostname)
+			m := newMenuForOS(tt.hostname, "arch")
 			m.width = 100
 			if !strings.Contains(m.View(), tt.subtitle+" · v"+version) {
 				t.Fatalf("subtítulo incorreto: %q", m.subtitle())
@@ -45,6 +45,9 @@ func TestMenuSelectsSSHKeyByHostname(t *testing.T) {
 				t.Fatalf("nome da chave = %q, esperado %q", got, tt.keyName)
 			}
 			want := []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "CasaOS", "Agentes de IA", "Programas", "Sair"}
+			if tt.hostname == "homeprod-alan" {
+				want = slices.Insert(want, 7, "Preparar VPS")
+			}
 			if items := menuTitles(m.items()); !slices.Equal(items, want) {
 				t.Fatalf("opções = %v, esperado %v", items, want)
 			}
@@ -233,11 +236,11 @@ func TestMenuStructureAndAvailability(t *testing.T) {
 		{"desktop", []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "Agentes de IA", "Programas", "Sair"}, []string{"SSH", "Firewall", "Proton Pass"}, []string{"Configurar SSH", "Criar chave SSH", "Chaves autorizadas"}},
 		{"laptop", []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "Agentes de IA", "Programas", "Sair"}, []string{"SSH", "Firewall", "Proton Pass"}, []string{"Configurar SSH", "Criar chave SSH", "Chaves autorizadas"}},
 		{"homelab", []string{"Sistema Operacional", "Segurança", "CasaOS", "Programas", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
-		{"homeprod", []string{"Segurança", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
+		{"homeprod", []string{"Segurança", "Preparar VPS", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
 		{"unknown", []string{"Sair"}, nil, nil},
 	} {
 		t.Run(tt.hostname, func(t *testing.T) {
-			menu := newMenu(tt.hostname)
+			menu := newMenuForOS(tt.hostname, "arch")
 			menu.status.sshReady = true
 			menu.statusRequest = 1
 			menu.dependency = dependencyResult{request: 1}

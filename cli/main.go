@@ -9,7 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-const version = "1.37.0"
+const version = "1.38.0"
 
 type profile struct {
 	prefix      string
@@ -37,7 +37,7 @@ func identifyProfile(hostname string) profile {
 	profiles := map[string]profile{
 		"desktop":  {"desktop", "Desktop", cachyos},
 		"laptop":   {"laptop", "Laptop", cachyos},
-		"homeprod": {"homeprod", "HomeProd", "Ubuntu"},
+		"homeprod": {"homeprod", "HomeProd", "Arch Linux"},
 		"homelab":  {"homelab", "Homelab", "Ubuntu"},
 	}
 	var detected profile
@@ -63,7 +63,7 @@ func (p profile) sshKeyName() string {
 	}
 }
 
-func (p profile) isUbuntuServer() bool {
+func (p profile) isServer() bool {
 	return p.prefix == "homelab" || p.prefix == "homeprod"
 }
 

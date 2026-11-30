@@ -11,6 +11,7 @@ type screen int
 const (
 	screenMain screen = iota
 	screenSystem
+	screenVPSSetup
 	screenStorage
 	screenPrograms
 	screenEssentials
@@ -66,6 +67,7 @@ const (
 var screenTitles = map[screen]string{
 	screenMain:          "Menu principal",
 	screenSystem:        "Sistema Operacional",
+	screenVPSSetup:      "Preparar VPS",
 	screenStorage:       "Armazenamento e projetos",
 	screenPrograms:      "Programas",
 	screenEssentials:    "Ferramentas Essenciais",
@@ -117,8 +119,16 @@ type model struct {
 }
 
 func newMenu(hostname string) model {
+	return newMenuForOS(hostname, systemOSID())
+}
+
+func newMenuForOS(hostname, osID string) model {
 	now := time.Now()
-	return model{profile: identifyProfile(hostname), osID: systemOSID(), start: now, now: now, width: 80, height: 24}
+	device := identifyProfile(hostname)
+	if device.prefix == "homeprod" && osID == "ubuntu" {
+		device.environment = "Ubuntu"
+	}
+	return model{profile: device, osID: osID, start: now, now: now, width: 80, height: 24}
 }
 
 func tick() tea.Cmd {
@@ -126,7 +136,7 @@ func tick() tea.Cmd {
 }
 
 func (m model) Init() tea.Cmd {
-	if m.profile.sshKeyName() == "" && !m.profile.isUbuntuServer() {
+	if m.profile.sshKeyName() == "" && !m.profile.isServer() {
 		return tick()
 	}
 	return tea.Batch(tick(), m.loadStatus())
@@ -158,6 +168,8 @@ func (m model) menuItemAvailable(item menuItem) bool {
 	switch {
 	case item.quit:
 		return true
+	case item.goTo == screenVPSSetup || item.action == "homeprod-packages" || item.action == "homeprod-user":
+		return m.profile.prefix == "homeprod" && m.osID == "arch"
 	case item.goTo == screenCasaOS || item.action == "homelab-casaos":
 		return homelab
 	case item.goTo == screenSystem || item.goTo == screenPrograms:
@@ -174,9 +186,9 @@ func (m model) menuItemAvailable(item menuItem) bool {
 	case item.goTo == screenServer || item.action == "homelab-dns" || item.action == "homelab-swap":
 		return homelab
 	case item.goTo == screenSecurity || item.goTo == screenSSH || item.action == "configure":
-		return workstation || m.profile.isUbuntuServer()
+		return workstation || m.profile.isServer()
 	case item.goTo == screenFirewall || item.action == "firewall":
-		return m.profile.isUbuntuServer() || workstation && m.status.sshReady
+		return m.profile.isServer() || workstation && m.status.sshReady
 	default:
 		return workstation
 	}
@@ -190,6 +202,11 @@ func screenItems(page screen, device profile) []menuItem {
 		sshDesc = "Configurar o acesso à VPS por chave pública"
 	}
 	switch page {
+	case screenVPSSetup:
+		return []menuItem{
+			{title: "Instalar pacotes básicos", desc: "Atualizar o Arch Linux e instalar ferramentas básicas", action: "homeprod-packages"},
+			{title: "Configurar usuário alsgy", desc: "Criar ou reaproveitar a conta, definir senha e habilitar sudo", action: "homeprod-user"},
+		}
 	case screenSystem:
 		return []menuItem{
 			{title: "Mouse personalizado", desc: "Configurar o cursor FrierenBLZ no Niri", action: "cursor"},
@@ -317,7 +334,7 @@ func screenItems(page screen, device profile) []menuItem {
 	if login, ok := miseLoginForScreen(page); ok {
 		return []menuItem{{title: "Fazer login", desc: login.commandLine(), action: "mise-login-" + login.argv[0]}}
 	}
-	return []menuItem{
+	items := []menuItem{
 		{title: "Sistema Operacional", desc: "Configurar o sistema e a aparência", goTo: screenSystem},
 		{title: "Segurança", desc: "Configurar SSH, firewall e Proton Pass", goTo: screenSecurity},
 		{title: "Navegador Web", desc: "Instalar e definir o Firefox como navegador padrão", goTo: screenWebBrowser},
@@ -325,13 +342,16 @@ func screenItems(page screen, device profile) []menuItem {
 		{title: "CasaOS", desc: "Instalar o CasaOS no Ubuntu", goTo: screenCasaOS},
 		{title: "Agentes de IA", desc: "Configurar agentes e ferramentas de IA", goTo: screenAIAgents},
 		{title: screenTitles[screenPrograms], desc: "Instalar programas e remover aplicativos pré-instalados", goTo: screenPrograms},
-		{title: "Sair", desc: "Até a próxima!", quit: true},
 	}
+	if device.prefix == "homeprod" {
+		items = append(items, menuItem{title: screenTitles[screenVPSSetup], desc: "Instalar pacotes básicos e preparar o usuário administrador", goTo: screenVPSSetup})
+	}
+	return append(items, menuItem{title: "Sair", desc: "Até a próxima!", quit: true})
 }
 
 func (m model) loadStatus() tea.Cmd {
 	return func() tea.Msg {
-		return statusResult{m.statusRequest, readNetworkStatus(m.profile)}
+		return statusResult{m.statusRequest, readNetworkStatus(m.profile, m.osID)}
 	}
 }
 
@@ -348,7 +368,7 @@ func (m model) refresh() (model, tea.Cmd) {
 		request := m.statusRequest
 		return m, func() tea.Msg { return dockerStatusResult{request, readDockerStatus()} }
 	}
-	if m.profile.sshKeyName() != "" || m.profile.isUbuntuServer() {
+	if m.profile.sshKeyName() != "" || m.profile.isServer() {
 		m.statusRequest++
 		return m, m.loadStatus()
 	}

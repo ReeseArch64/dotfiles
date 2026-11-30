@@ -23,7 +23,7 @@ func homeProdFirewallSession(connection string) (homelabConnection, error) {
 	return remote, nil
 }
 
-func configureHomeProdFirewall(c *sshConsole, connection string) error {
+func configureHomeProdFirewall(c *sshConsole, connection, osID string) error {
 	remote, err := homeProdFirewallSession(connection)
 	if err != nil {
 		return err
@@ -34,10 +34,10 @@ func configureHomeProdFirewall(c *sshConsole, connection string) error {
 	if err := c.confirm("Aplicar a política de firewall da VPS? Outros serviços, inclusive HTTP e HTTPS, podem ficar inacessíveis."); err != nil {
 		return err
 	}
-	if err := c.ensureUbuntuPackages("ufw"); err != nil {
+	if err := c.ensureServerPackages(osID, "ufw", "ufw"); err != nil {
 		return err
 	}
-	return c.ubuntuServerPrivileged("homeprod", "apply-firewall")
+	return c.serverPrivileged("homeprod", "apply-firewall")
 }
 
 func applyHomeProdFirewall(ctx context.Context, username, connection string) error {
@@ -57,7 +57,7 @@ func applyHomeProdFirewall(ctx context.Context, username, connection string) err
 	if err != nil {
 		return err
 	}
-	if err := verifyUbuntuServerSSH(effective, username); err != nil {
+	if err := verifyServerSSH(effective, username); err != nil {
 		return fmt.Errorf("configure primeiro o SSH por chave no HomeProd: %w", err)
 	}
 	// SSH_CONNECTION informa a porta em uso inclusive quando ssh.socket a define.

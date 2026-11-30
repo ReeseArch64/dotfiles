@@ -7,11 +7,11 @@ A CLI identifica a máquina pelo hostname e mostra o ambiente e o autor no menu.
 | `desktop` | CachyOS · Niri · Noctalia Shell | `~/.ssh/id_desktop` |
 | `laptop` | CachyOS · Niri · Noctalia Shell | `~/.ssh/id_laptop` |
 | `homelab` | Ubuntu | |
-| `homeprod` | Ubuntu | |
+| `homeprod` | Arch Linux (VPS) | |
 
 O identificador pode aparecer como parte do hostname separada por hífen, como em `desktop-alan`. A CLI ignora maiúsculas e minúsculas. Nomes sem identificador ou com mais de um perfil aparecem como **Sem suporte**.
 
-A estrutura e os atalhos dos menus são os mesmos em todos os perfis. Opções indisponíveis aparecem em cinza e ficam desabilitadas. Quando o Homelab oferece uma ação compartilhada de SSH ou firewall, ela usa o procedimento do Ubuntu.
+Os atalhos das ações compartilhadas são os mesmos em todos os perfis. Opções indisponíveis aparecem em cinza e ficam desabilitadas. Quando o Homelab oferece uma ação compartilhada de SSH ou firewall, ela usa o procedimento do Ubuntu.
 
 A CLI mostra o progresso, os resultados e os requisitos dentro dos menus. Ações que removem dados, movem pastas ou podem interromper o acesso pedem confirmação em um diálogo com **Cancelar** pré-selecionado. Use as setas e Enter para escolher. `sudo`, gerenciadores de pacotes, passphrases e logins externos ainda podem abrir seus próprios prompts no terminal.
 
@@ -35,10 +35,15 @@ Ao preparar um backup, a CLI garante que o usuário atual tenha acesso a `/mnt/b
 
 ## HomeProd (VPS)
 
-O perfil `homeprod` habilita somente **Segurança → SSH**, **Segurança → Firewall** e **Sair**. As ações exigem Ubuntu e um usuário administrador não root com `sudo`.
+Em Arch Linux (`ID=arch`), execute a preparação como root ou como administrador com `sudo`:
 
-1. **Configurar SSH** instala OpenSSH quando necessário e autoriza a chave pública Ed25519 fornecida, sem remover as chaves existentes do administrador. Em outra sessão, teste essa chave e execute `sudo -v` antes de confirmar. A CLI limita o login a esse administrador por chave pública, desabilita senha e login como root e preserva a porta em uso. A configuração anterior vai para `/mnt/backups/dotfiles/SSHD`. Configurações com blocos `Match`, inclusive em arquivos incluídos, exigem revisão manual.
-2. **Configurar Firewall** deve ser executado de uma sessão SSH na VPS, após configurar o SSH por chave. Com confirmação, o UFW permite de qualquer origem apenas a porta TCP da sessão, em IPv4 e IPv6 (requer `IPV6=yes`). Remove as outras regras de entrada e as regras de encaminhamento do UFW, nega entrada e encaminhamento por padrão e permite saída por padrão, preservando regras de saída explícitas. HTTP/HTTPS não são exceções. Se uma etapa de aplicação falhar, a CLI tenta restaurar a configuração anterior do UFW.
+1. **Preparar VPS → Instalar pacotes básicos** atualiza o sistema com `pacman -Syu` e garante `base-devel`, `curl`, `wget`, `git` e `sudo`.
+2. **Preparar VPS → Configurar usuário alsgy** cria a conta local com `/home/alsgy` e Bash ou reutiliza a conta existente sem mudar o diretório pessoal. O `passwd` pede a senha diretamente no terminal, sem eco. A CLI valida e adiciona `/etc/sudoers.d/90-dotfiles-alsgy` com `sudo` por senha. Não sobrescreve regras existentes incompatíveis; o `/etc/sudoers` precisa incluir `/etc/sudoers.d`. A conta root não é alterada.
+
+Antes de sair do root, abra uma sessão como `alsgy` (por exemplo, `su - alsgy` pelo console) e teste `sudo -v`. Execute a CLI como esse administrador para configurar a segurança. Os servidores HomeProd existentes com Ubuntu continuam com as ações de segurança disponíveis, com o menu de preparação do Arch desabilitado.
+
+3. **Segurança → Configurar SSH** instala OpenSSH quando necessário (`openssh` e `sshd.service` no Arch) e autoriza a chave pública Ed25519 fornecida, sem remover as chaves existentes do administrador. Em outra sessão, teste essa chave e execute `sudo -v` antes de confirmar. A CLI limita o login a esse administrador por chave pública, desabilita senha e login como root e preserva a porta em uso. A configuração anterior vai para `/mnt/backups/dotfiles/SSHD`. Configurações com blocos `Match`, inclusive em arquivos incluídos, exigem revisão manual.
+4. **Segurança → Configurar Firewall** deve ser executado de uma sessão SSH na VPS, após configurar o SSH por chave. Com confirmação, o UFW permite de qualquer origem apenas a porta TCP da sessão, em IPv4 e IPv6 (requer `IPV6=yes`). Remove as outras regras de entrada e as regras de encaminhamento do UFW, nega entrada e encaminhamento por padrão e permite saída por padrão, preservando regras de saída explícitas. HTTP/HTTPS não são exceções. Se uma etapa de aplicação falhar, a CLI tenta restaurar a configuração anterior do UFW.
 
 Mantenha a sessão original aberta e o console do provedor disponível. Teste uma nova conexão antes de sair. A CLI gerencia as regras de usuário e políticas padrão do UFW; confira separadamente o firewall do provedor, regras manuais de nftables/iptables (inclusive hooks do UFW) e portas publicadas por contêineres, que podem não passar pelas regras do UFW.
 

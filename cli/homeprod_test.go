@@ -11,8 +11,8 @@ import (
 	"testing"
 )
 
-func TestHomeProdRoutesOnlySSHAndFirewall(t *testing.T) {
-	menu := newMenu("homeprod-alan")
+func TestHomeProdSecurityRoutes(t *testing.T) {
+	menu := newMenuForOS("homeprod-alan", "arch")
 	next, _ := menu.handleKey("2")
 	security := next.(model)
 	for _, tt := range []struct{ key, action string }{{"1", "ssh"}, {"2", "firewall"}} {
@@ -62,15 +62,15 @@ func TestHomeProdRejectsMatchInSSHIncludes(t *testing.T) {
 func TestHomeProdSSHConfigPreservesExistingSettings(t *testing.T) {
 	device := identifyProfile("homeprod")
 	original := []byte("Include /etc/ssh/sshd_config.d/*.conf\nPort 2222\n")
-	config, err := ubuntuServerSSHConfig(original, "alan", device)
+	config, err := serverSSHConfig(original, "alan", device)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.HasPrefix(config, []byte("# BEGIN Dotfiles HomeProd SSH\n")) || !bytes.HasSuffix(config, original) ||
-		verifyUbuntuServerSSH(string(config), "alan") != nil {
+		verifyServerSSH(string(config), "alan") != nil {
 		t.Fatalf("bloco gerenciado incorreto: %s", config)
 	}
-	reapplied, err := ubuntuServerSSHConfig(config, "alan", device)
+	reapplied, err := serverSSHConfig(config, "alan", device)
 	if err != nil || !bytes.Equal(reapplied, config) {
 		t.Fatalf("reaplicação não é idempotente: %s, %v", reapplied, err)
 	}
@@ -81,8 +81,8 @@ func TestHomeProdSSHWaitsForAccessTest(t *testing.T) {
 	c.input = bufio.NewReader(strings.NewReader(key + "\nn\n"))
 	capture := c.commands.capture
 	c.commands.capture = func(input string, args ...string) (string, error) {
-		if args[0] == "dpkg-query" {
-			return "install ok installed", nil
+		if slices.Equal(args, []string{"pacman", "-Q", "openssh"}) {
+			return "openssh installed", nil
 		}
 		return capture(input, args...)
 	}
@@ -91,7 +91,7 @@ func TestHomeProdSSHWaitsForAccessTest(t *testing.T) {
 		calls = append(calls, args[3:5])
 		return nil
 	}
-	if err := configureUbuntuServerSSH(c, "alan", identifyProfile("homeprod")); !errors.Is(err, errActionCanceled) {
+	if err := configureServerSSH(c, "alan", identifyProfile("homeprod"), "arch"); !errors.Is(err, errActionCanceled) {
 		t.Fatalf("o endurecimento deveria esperar pela confirmação: %v", err)
 	}
 	if len(calls) != 1 || !slices.Equal(calls[0], []string{"--homeprod", "prepare-ssh"}) {
@@ -100,9 +100,27 @@ func TestHomeProdSSHWaitsForAccessTest(t *testing.T) {
 	sdkTestContent(t, filepath.Join(c.home, ".ssh", "authorized_keys"), key+"\n")
 }
 
+func TestHomeProdArchSSHDService(t *testing.T) {
+	var calls []string
+	commands := sshCommands{capture: func(_ string, args ...string) (string, error) {
+		calls = append(calls, strings.Join(args, " "))
+		return "", nil
+	}}
+	if err := prepareServerSSH(commands, "arch"); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"install -d -m 0755 -- /run/sshd", "ssh-keygen -A", "sshd -t", "systemctl enable --now sshd.service"}
+	if !slices.Equal(calls, want) {
+		t.Fatalf("preparação Arch: %v", calls)
+	}
+	if service, socket := (networkStatus{serverOS: "arch"}).sshUnits(); service != "sshd.service" || socket != "" {
+		t.Fatalf("unidades do Arch: %q, %q", service, socket)
+	}
+}
+
 func TestHomeProdFirewallSessionAndConfirmation(t *testing.T) {
 	for _, invalid := range []string{"", "invalid", "203.0.113.5 54321 192.0.2.9 0"} {
-		if err := configureHomeProdFirewall(&sshConsole{}, invalid); err == nil {
+		if err := configureHomeProdFirewall(&sshConsole{}, invalid, "arch"); err == nil {
 			t.Fatalf("sessão inválida aceita: %q", invalid)
 		}
 	}
@@ -113,7 +131,7 @@ func TestHomeProdFirewallSessionAndConfirmation(t *testing.T) {
 		}
 		return "", errActionCanceled
 	}}
-	if err := configureHomeProdFirewall(&c, "2001:db8::2 54321 2001:db8::1 2222"); !errors.Is(err, errActionCanceled) ||
+	if err := configureHomeProdFirewall(&c, "2001:db8::2 54321 2001:db8::1 2222", "arch"); !errors.Is(err, errActionCanceled) ||
 		!strings.Contains(output.String(), "2222/TCP") {
 		t.Fatalf("esperava confirmação usando a porta da sessão: %v, %q", err, &output)
 	}

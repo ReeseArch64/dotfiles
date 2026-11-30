@@ -10,9 +10,9 @@ import (
 	"strings"
 )
 
-func configureUbuntuServerSSH(c *sshConsole, username string, device profile) error {
+func configureServerSSH(c *sshConsole, username string, device profile, osID string) error {
 	fmt.Fprintln(c.output, "Instalar OpenSSH, autorizar uma chave Ed25519 para teste e restringir o login após confirmação.")
-	if err := c.ensureUbuntuPackages("openssh-server", "openssh-client"); err != nil {
+	if err := c.ensureServerPackages(osID, "openssh", "openssh-server", "openssh-client"); err != nil {
 		return err
 	}
 	key, err := c.prompt("Cole a chave pública Ed25519 do seu computador em uma linha: ")
@@ -51,7 +51,7 @@ func configureUbuntuServerSSH(c *sshConsole, username string, device profile) er
 		}
 		fmt.Fprintln(c.output, "Backup das chaves autorizadas:", backup)
 	}
-	if err := c.ubuntuServerPrivileged(device.prefix, "prepare-ssh"); err != nil {
+	if err := c.serverPrivileged(device.prefix, "prepare-ssh"); err != nil {
 		return err
 	}
 	tested := original
@@ -82,7 +82,7 @@ func configureUbuntuServerSSH(c *sshConsole, username string, device profile) er
 			return err
 		}
 	}
-	if err := c.ubuntuServerPrivileged(device.prefix, "harden-ssh"); err != nil {
+	if err := c.serverPrivileged(device.prefix, "harden-ssh"); err != nil {
 		if keepOnlyTestedKey {
 			err = errors.Join(err, writeConfigAtomic(path, tested, 0600))
 		}
@@ -91,22 +91,41 @@ func configureUbuntuServerSSH(c *sshConsole, username string, device profile) er
 	return nil
 }
 
-func prepareHomelabSSH(commands sshCommands) error {
+func (c *sshConsole) ensureServerPackages(osID, archPackage string, ubuntuPackages ...string) error {
+	if osID == "arch" {
+		return c.ensurePackages(archPackage)
+	}
+	return c.ensureUbuntuPackages(ubuntuPackages...)
+}
+
+func serverSSHUnits(osID string) (service, socket string) {
+	if osID == "arch" {
+		return "sshd.service", ""
+	}
+	return "ssh.service", "ssh.socket"
+}
+
+func prepareServerSSH(commands sshCommands, osID string) error {
 	if _, err := commands.capture("", "install", "-d", "-m", "0755", "--", "/run/sshd"); err != nil {
 		return err
+	}
+	if osID == "arch" {
+		if _, err := commands.capture("", "ssh-keygen", "-A"); err != nil {
+			return err
+		}
 	}
 	if _, err := commands.capture("", "sshd", "-t"); err != nil {
 		return err
 	}
-	unit := "ssh.service"
-	if isActive("ssh.socket", commands) || isEnabled("ssh.socket", commands) {
-		unit = "ssh.socket"
+	unit, socket := serverSSHUnits(osID)
+	if socket != "" && (isActive(socket, commands) || isEnabled(socket, commands)) {
+		unit = socket
 	}
 	_, err := commands.capture("", "systemctl", "enable", "--now", unit)
 	return err
 }
 
-func ubuntuServerSSHConfig(original []byte, username string, device profile) ([]byte, error) {
+func serverSSHConfig(original []byte, username string, device profile) ([]byte, error) {
 	remaining := string(original)
 	for _, name := range []string{"Homelab", "HomeProd"} {
 		if after, ok := strings.CutPrefix(remaining, "# BEGIN Dotfiles "+name+" SSH\n"); ok {
@@ -124,7 +143,7 @@ func ubuntuServerSSHConfig(original []byte, username string, device profile) ([]
 	return []byte("# BEGIN Dotfiles " + device.name + " SSH\n" + policy + "# END Dotfiles " + device.name + " SSH\n" + remaining), nil
 }
 
-func verifyUbuntuServerSSH(effective, username string) error {
+func verifyServerSSH(effective, username string) error {
 	var policy []string
 	allowed := false
 	for line := range strings.SplitSeq(normalizedSSHConfig(effective), "\n") {
@@ -145,7 +164,7 @@ func verifyUbuntuServerSSH(effective, username string) error {
 	return verifySSHPolicy(strings.Join(policy, "\n"), username)
 }
 
-func hardenUbuntuServerSSH(device profile, path, username, connection string, commands, recovery sshCommands, saveBackup func([]byte) (string, error)) error {
+func hardenServerSSH(device profile, osID, path, username, connection string, commands, recovery sshCommands, saveBackup func([]byte) (string, error)) error {
 	remote, err := parseHomelabConnection(connection)
 	if err != nil {
 		return err
@@ -161,7 +180,7 @@ func hardenUbuntuServerSSH(device profile, path, username, connection string, co
 	if err != nil {
 		return err
 	}
-	policy, err := ubuntuServerSSHConfig(original, username, device)
+	policy, err := serverSSHConfig(original, username, device)
 	if err != nil {
 		return err
 	}
@@ -186,7 +205,7 @@ func hardenUbuntuServerSSH(device profile, path, username, connection string, co
 		if err != nil {
 			return err
 		}
-		if err := verifyUbuntuServerSSH(effective, username); err != nil {
+		if err := verifyServerSSH(effective, username); err != nil {
 			return err
 		}
 	}
@@ -197,10 +216,11 @@ func hardenUbuntuServerSSH(device profile, path, username, connection string, co
 	if err := writeConfigAtomic(path, policy, info.Mode().Perm()); err != nil {
 		return err
 	}
+	service, _ := serverSSHUnits(osID)
 	for _, action := range []string{"start", "reload"} {
-		if _, err := commands.capture("", "systemctl", action, "ssh.service"); err != nil {
+		if _, err := commands.capture("", "systemctl", action, service); err != nil {
 			restoreErr := writeConfigAtomic(path, original, info.Mode().Perm())
-			_, reloadErr := recovery.capture("", "systemctl", "reload", "ssh.service")
+			_, reloadErr := recovery.capture("", "systemctl", "reload", service)
 			return errors.Join(err, restoreErr, reloadErr, fmt.Errorf("configuração SSH anterior em %s", backup))
 		}
 	}

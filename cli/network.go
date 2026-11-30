@@ -290,7 +290,7 @@ func (p profile) menuAction(action string) string {
 func actionArgs(action string) []string {
 	args := []string{"--network", action}
 	switch action {
-	case "homeprod-ssh", "homeprod-firewall":
+	case "homeprod-ssh", "homeprod-firewall", "homeprod-packages", "homeprod-user":
 		args = []string{"--homeprod", strings.TrimPrefix(action, "homeprod-")}
 	case "homelab-ssh", "homelab-firewall", "homelab-casaos", "homelab-dns", "homelab-swap", "homelab-fish", "homelab-fastfetch", "homelab-tools":
 		args = []string{"--homelab", strings.TrimPrefix(action, "homelab-")}
