@@ -44,7 +44,7 @@ func TestMenuSelectsSSHKeyByHostname(t *testing.T) {
 			if got := m.profile.sshKeyName(); got != tt.keyName {
 				t.Fatalf("nome da chave = %q, esperado %q", got, tt.keyName)
 			}
-			want := []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "CasaOS", "Agentes de IA", "Programas", "Preparar VPS", "Sair"}
+			want := []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "Agentes de IA", "Programas", "Sair"}
 			if items := menuTitles(m.items()); !slices.Equal(items, want) {
 				t.Fatalf("opções = %v, esperado %v", items, want)
 			}
@@ -113,7 +113,7 @@ func TestMenuSelectsSSHKeyByHostname(t *testing.T) {
 						t.Fatalf("ação de armazenamento %s: %v, %v", item.title, command, err)
 					}
 				}
-				programs, _ := m.handleKey("7")
+				programs, _ := m.handleKey("6")
 				programMenu := programs.(model)
 				if programMenu.screen != screenPrograms {
 					t.Fatal("atalho não abriu Programas")
@@ -232,9 +232,9 @@ func TestMenuStructureAndAvailability(t *testing.T) {
 	}{
 		{"desktop", "cachyos", []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "Agentes de IA", "Programas", "Sair"}, []string{"SSH", "Firewall", "Proton Pass"}, []string{"Configurar SSH", "Criar chave SSH", "Chaves autorizadas"}},
 		{"laptop", "cachyos", []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "Agentes de IA", "Programas", "Sair"}, []string{"SSH", "Firewall", "Proton Pass"}, []string{"Configurar SSH", "Criar chave SSH", "Chaves autorizadas"}},
-		{"homelab", "ubuntu", []string{"Sistema Operacional", "Segurança", "CasaOS", "Programas", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
-		{"homeprod", "arch", []string{"Sistema Operacional", "Segurança", "Programação", "Programas", "Preparar VPS", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH", "Criar chave SSH"}},
-		{"homeprod", "ubuntu", []string{"Segurança", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
+		{"homelab", "ubuntu", []string{"Sistema Operacional", "Segurança", "Programas", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
+		{"homeprod", "arch", []string{"Sistema Operacional", "Segurança", "Programação", "Programas", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH", "Criar chave SSH"}},
+		{"homeprod", "ubuntu", []string{"Sistema Operacional", "Segurança", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
 		{"homeprod", "cachyos", []string{"Sair"}, nil, nil},
 		{"homelab", "arch", []string{"Sair"}, nil, nil},
 		{"unknown", "arch", []string{"Sair"}, nil, nil},
@@ -289,12 +289,12 @@ func TestMenuNavigationSkipsUnavailableItems(t *testing.T) {
 	menu = next.(model)
 	next, _ = menu.handleKey("down")
 	menu = next.(model)
-	if got := menu.menuCursor(menu.items()); got != 4 {
-		t.Fatalf("seleção seguinte deveria ser CasaOS: %d", got)
+	if got := menu.menuCursor(menu.items()); got != 5 {
+		t.Fatalf("seleção seguinte deveria ser Programas: %d", got)
 	}
 	next, _ = menu.handleKey("enter")
-	if next.(model).screen != screenCasaOS {
-		t.Fatal("Enter não abriu CasaOS")
+	if next.(model).screen != screenPrograms {
+		t.Fatal("Enter não abriu Programas")
 	}
 	menu = newMenuForOS("homeprod", "arch")
 	if got := menu.menuCursor(menu.items()); got != 0 {

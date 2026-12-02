@@ -20,12 +20,12 @@ func TestHomeProdSetupMenuOnlyOnArch(t *testing.T) {
 		{"homelab", "arch", false}, {"desktop", "arch", false},
 	} {
 		m := newMenuForOS(tt.host, tt.osID)
-		for _, it := range m.items() {
-			if it.goTo == screenVPSSetup && !it.disabled != tt.enabled {
-				t.Fatalf("%s/%s: item de preparação habilitado=%t", tt.host, tt.osID, !it.disabled)
-			}
+		m.screen = screenServer
+		item := m.items()[0]
+		if item.goTo != screenVPSSetup || item.disabled == tt.enabled {
+			t.Fatalf("%s/%s: item de preparação incorreto: %v", tt.host, tt.osID, item)
 		}
-		next, _ := m.handleKey("8")
+		next, _ := m.handleKey("1")
 		m = next.(model)
 		if (m.screen == screenVPSSetup) != tt.enabled {
 			t.Fatalf("%s/%s: rota de preparação incorreta", tt.host, tt.osID)

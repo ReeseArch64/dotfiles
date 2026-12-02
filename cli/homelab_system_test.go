@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -79,7 +78,7 @@ func TestHomelabDNSPreservesResolverAndRollsBack(t *testing.T) {
 }
 
 func TestHomelabSwapPersistsOnlyAfterActivation(t *testing.T) {
-	for _, scenario := range []string{"reaplicar", "swapon falha", "recarga falha", "entrada conflitante"} {
+	for _, scenario := range []string{"reaplicar", "swapon falha", "recarga falha", "entrada conflitante", "tamanho diferente", "filesystem incompatível"} {
 		t.Run(scenario, func(t *testing.T) {
 			root := t.TempDir()
 			path, fstab := filepath.Join(root, "swapfile-homelab"), filepath.Join(root, "fstab")
@@ -95,6 +94,9 @@ func TestHomelabSwapPersistsOnlyAfterActivation(t *testing.T) {
 			commands := sshCommands{capture: func(_ string, args ...string) (string, error) {
 				switch args[0] {
 				case "findmnt":
+					if scenario == "filesystem incompatível" {
+						return "btrfs\n", nil
+					}
 					return "ext4\n", nil
 				case "blkid":
 					return "swap\n", nil
@@ -127,7 +129,13 @@ func TestHomelabSwapPersistsOnlyAfterActivation(t *testing.T) {
 				}
 				return "backup", nil
 			}
-			apply := func() error { return applyHomelabSwap(context.Background(), fstab, path, 7, commands, commands, save) }
+			size := int64(7)
+			if scenario == "tamanho diferente" {
+				size++
+			}
+			apply := func() error {
+				return applyServerSwap(context.Background(), fstab, path, size, commands, commands, save)
+			}
 			if err := apply(); scenario == "reaplicar" {
 				if err != nil {
 					t.Fatal(err)
@@ -144,8 +152,8 @@ func TestHomelabSwapPersistsOnlyAfterActivation(t *testing.T) {
 					t.Fatal("falha não detectada")
 				}
 				sdkTestContent(t, fstab, original)
-				want := map[string][]int{"swapon falha": {1, 1, 0}, "recarga falha": {1, 1, 2}, "entrada conflitante": {0, 0, 0}}
-				if got := []int{activations, backups, reloads}; !slices.Equal(got, want[scenario]) {
+				want := map[string][3]int{"swapon falha": {1, 1, 0}, "recarga falha": {1, 1, 2}}
+				if got := [3]int{activations, backups, reloads}; got != want[scenario] {
 					t.Fatalf("operações inesperadas: %v", got)
 				}
 			}
@@ -173,10 +181,10 @@ func TestCreateHomelabSwapFileFormatsAndPublishes(t *testing.T) {
 	const size = 1 << 20
 	path := filepath.Join(t.TempDir(), "swapfile-homelab")
 	commands := systemSSHCommands()
-	if err := createHomelabSwapFile(context.Background(), path, size, commands); err != nil {
+	if err := createSwapFile(context.Background(), path, size, commands); err != nil {
 		t.Fatal(err)
 	}
-	if exists, err := checkHomelabSwapFile(path, size, commands); err != nil || !exists {
+	if exists, err := checkSwapFile(path, size, commands); err != nil || !exists {
 		t.Fatalf("swap publicada inválida: %v", err)
 	}
 	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0600 {

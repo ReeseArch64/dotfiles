@@ -29,20 +29,24 @@ func runHomeProdAction(device profile, args []string, console sshConsole) error 
 			}
 		}
 	}
+	if osID != "arch" && osID != "ubuntu" {
+		return errors.New("SSH, firewall e swap do HomeProd exigem Arch Linux ou Ubuntu")
+	}
 	if len(args) == 2 {
 		switch args[0] {
-		case "prepare-ssh", "harden-ssh", "apply-firewall":
+		case "save-backup":
+			if args[1] != "Swap" {
+				return errors.New("categoria de backup inválida para o HomeProd")
+			}
+			return writeServerBackup(args[1])
+		case "prepare-ssh", "harden-ssh", "apply-firewall", "apply-swap":
+			return runPrivilegedServerAction(device, osID, args[0], args[1])
 		default:
 			return errors.New("ação administrativa HomeProd inválida")
 		}
-	} else if len(args) != 1 || args[0] != "ssh" && args[0] != "firewall" {
+	}
+	if len(args) != 1 || args[0] != "ssh" && args[0] != "firewall" && args[0] != "swap" {
 		return errors.New("ação HomeProd inválida")
-	}
-	if osID != "arch" && osID != "ubuntu" {
-		return errors.New("SSH e firewall do HomeProd exigem Arch Linux ou Ubuntu")
-	}
-	if len(args) == 2 {
-		return runPrivilegedServerAction(device, osID, args[0], args[1])
 	}
 	if os.Geteuid() == 0 {
 		return errors.New("execute a ação pelo menu HomeProd como usuário administrador sem sudo")
@@ -52,10 +56,14 @@ func runHomeProdAction(device profile, args []string, console sshConsole) error 
 		return err
 	}
 	console.home = account.HomeDir
-	if args[0] == "ssh" {
+	switch args[0] {
+	case "ssh":
 		return configureServerSSH(&console, account.Username, device, osID)
+	case "swap":
+		return configureHomeProdSwap(&console, osID)
+	default:
+		return configureHomeProdFirewall(&console, os.Getenv("SSH_CONNECTION"), osID)
 	}
-	return configureHomeProdFirewall(&console, os.Getenv("SSH_CONNECTION"), osID)
 }
 
 func checkHomeProdSSHConfig(path string) error {

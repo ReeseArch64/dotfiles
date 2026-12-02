@@ -18,7 +18,7 @@ func TestHomeProdToolRoutesOnlyOnArch(t *testing.T) {
 		page screen
 		want []string
 	}{
-		{screenSystem, []string{"Fish", "Fastfetch"}},
+		{screenSystem, []string{"Fish", "Fastfetch", "Servidor"}},
 		{screenPrograms, []string{"Ferramentas Essenciais", "Ferramentas de Terminal"}},
 		{screenProgramming, []string{"Git", "Mise", "Docker", "Login das CLIs"}},
 	} {
@@ -34,6 +34,9 @@ func TestHomeProdToolRoutesOnlyOnArch(t *testing.T) {
 			want := tt.want
 			if osID != "arch" {
 				want = nil
+				if osID == "ubuntu" && tt.page == screenSystem {
+					want = []string{"Servidor"}
+				}
 			}
 			if !slices.Equal(enabled, want) {
 				t.Fatalf("%s em %s: %v, esperado %v", screenTitles[tt.page], osID, enabled, want)

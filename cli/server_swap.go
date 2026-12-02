@@ -13,9 +13,50 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const gibibyte = 1 << 30
+const (
+	gibibyte         = 1 << 30
+	homeProdSwapPath = "/swapfile-homeprod"
+)
 
-func homelabSwapFstab(data []byte, path string) (entryPresent bool, err error) {
+func homeProdSwapSize(memoryBytes uint64) (int64, error) {
+	if memoryBytes == 0 {
+		return 0, errors.New("não foi possível determinar a RAM total da VPS")
+	}
+	// Round 25% of RAM up to a whole GiB, without reserving space for hibernation.
+	sizeGiB := min((memoryBytes-1)/(4*gibibyte)+1, 8)
+	return int64(sizeGiB) * gibibyte, nil
+}
+
+func readHomeProdSwapSize() (int64, error) {
+	var info unix.Sysinfo_t
+	if err := unix.Sysinfo(&info); err != nil {
+		return 0, fmt.Errorf("ler a RAM total da VPS: %w", err)
+	}
+	return homeProdSwapSize(uint64(info.Totalram) * uint64(info.Unit))
+}
+
+func configureHomeProdSwap(c *sshConsole, osID string) error {
+	size, err := readHomeProdSwapSize()
+	if err != nil {
+		return err
+	}
+	location := managedBackup("Swap", c.commands.interactive)
+	fmt.Fprintf(c.output, "Ativar %d GiB de swap em %s e registrar no /etc/fstab.\n", size/gibibyte, homeProdSwapPath)
+	fmt.Fprintln(c.output, "Tamanho: 25% da RAM, arredondado para cima, entre 1 e 8 GiB. Não configura hibernação nem altera outras swaps.")
+	fmt.Fprintln(c.output, "O fstab anterior recebe backup em", location.path)
+	if err := c.confirm("Criar e ativar o arquivo de swap da VPS?"); err != nil {
+		return err
+	}
+	if err := c.ensureServerPackages(osID, "util-linux", "util-linux", "mount"); err != nil {
+		return err
+	}
+	if err := location.prepare(); err != nil {
+		return err
+	}
+	return c.serverPrivileged("homeprod", "apply-swap")
+}
+
+func swapFstabEntry(data []byte, path string) (entryPresent bool, err error) {
 	for line := range strings.SplitSeq(string(data), "\n") {
 		definition, _, _ := strings.Cut(line, "#")
 		fields := strings.Fields(definition)
@@ -31,7 +72,7 @@ func homelabSwapFstab(data []byte, path string) (entryPresent bool, err error) {
 	return entryPresent, nil
 }
 
-func checkHomelabSwapFile(path string, size int64, commands sshCommands) (bool, error) {
+func checkSwapFile(path string, size int64, commands sshCommands) (bool, error) {
 	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
@@ -50,7 +91,7 @@ func checkHomelabSwapFile(path string, size int64, commands sshCommands) (bool, 
 	return true, nil
 }
 
-func checkHomelabSwapSpace(directory string, size int64) error {
+func checkSwapSpace(directory string, size int64) error {
 	var usage unix.Statfs_t
 	if err := unix.Statfs(directory, &usage); err != nil {
 		return err
@@ -61,8 +102,8 @@ func checkHomelabSwapSpace(directory string, size int64) error {
 	return nil
 }
 
-func createHomelabSwapFile(ctx context.Context, path string, size int64, commands sshCommands) error {
-	file, err := os.CreateTemp(filepath.Dir(path), ".swapfile-homelab-*")
+func createSwapFile(ctx context.Context, path string, size int64, commands sshCommands) error {
+	file, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
 	if err != nil {
 		return err
 	}
@@ -91,12 +132,12 @@ func createHomelabSwapFile(ctx context.Context, path string, size int64, command
 	return os.Remove(file.Name())
 }
 
-func applyHomelabSwap(ctx context.Context, fstab, path string, size int64, commands, recovery sshCommands, save func(homelabBackup) (string, error)) error {
+func applyServerSwap(ctx context.Context, fstab, path string, size int64, commands, recovery sshCommands, save func(homelabBackup) (string, error)) error {
 	original, mode, err := readHomelabSystemFile(fstab)
 	if err != nil {
 		return err
 	}
-	entryPresent, err := homelabSwapFstab(original, path)
+	entryPresent, err := swapFstabEntry(original, path)
 	if err != nil {
 		return err
 	}
@@ -107,14 +148,14 @@ func applyHomelabSwap(ctx context.Context, fstab, path string, size int64, comma
 	switch strings.TrimSpace(filesystem) {
 	case "ext4", "xfs":
 	default:
-		return fmt.Errorf("a swap do Homelab requer ext4 ou XFS, encontrado %q", strings.TrimSpace(filesystem))
+		return fmt.Errorf("o arquivo de swap requer ext4 ou XFS, encontrado %q", strings.TrimSpace(filesystem))
 	}
-	exists, err := checkHomelabSwapFile(path, size, commands)
+	exists, err := checkSwapFile(path, size, commands)
 	if err != nil {
 		return err
 	}
 	if !exists {
-		if err := checkHomelabSwapSpace(filepath.Dir(path), size); err != nil {
+		if err := checkSwapSpace(filepath.Dir(path), size); err != nil {
 			return err
 		}
 	}
@@ -130,8 +171,8 @@ func applyHomelabSwap(ctx context.Context, fstab, path string, size int64, comma
 		fmt.Println("Backup do fstab:", backup)
 	}
 	if !exists {
-		fmt.Println("Alocando o arquivo de swap do Homelab…")
-		if err := createHomelabSwapFile(ctx, path, size, commands); err != nil {
+		fmt.Println("Alocando o arquivo de swap:", path)
+		if err := createSwapFile(ctx, path, size, commands); err != nil {
 			return err
 		}
 	}
@@ -140,7 +181,7 @@ func applyHomelabSwap(ctx context.Context, fstab, path string, size int64, comma
 	}
 	if !slices.Contains(strings.Split(previouslyActive, "\n"), path) {
 		if _, err := commands.capture("", "swapon", "--", path); err != nil {
-			return err
+			return fmt.Errorf("ativar swap em %s: %w", path, err)
 		}
 	}
 	if !entryPresent {
@@ -157,6 +198,6 @@ func applyHomelabSwap(ctx context.Context, fstab, path string, size int64, comma
 		_, reloadErr := recovery.capture("", "systemctl", "daemon-reload")
 		return errors.Join(fmt.Errorf("swap ativa, mas a configuração para o próximo boot falhou: %w", err), restoreErr, reloadErr)
 	}
-	fmt.Printf("Swap Homelab ativa e registrada no fstab (%s).\n", path)
+	fmt.Printf("Swap ativa e registrada no fstab (%s).\n", path)
 	return nil
 }

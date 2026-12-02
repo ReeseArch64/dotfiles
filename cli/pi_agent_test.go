@@ -16,13 +16,13 @@ func TestPiAgentMenu(t *testing.T) {
 	for _, hostname := range []string{"desktop", "laptop", "homelab", "homeprod"} {
 		menu := newMenu(hostname)
 		isWorkstation := menu.profile.sshKeyName() != ""
-		if item := menu.items()[5]; item.goTo != screenAIAgents || item.disabled == isWorkstation {
+		if item := menu.items()[4]; item.goTo != screenAIAgents || item.disabled == isWorkstation {
 			t.Fatalf("Agentes de IA em %s: %+v", hostname, item)
 		}
 		if !isWorkstation {
 			continue
 		}
-		next, _ := menu.handleKey("6")
+		next, _ := menu.handleKey("5")
 		group := next.(model)
 		items := group.items()
 		if len(items) != 2 || items[1].disabled != (hostname == "laptop") || items[1].title != "Configurar Ollama (AMD)" {

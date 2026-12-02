@@ -23,6 +23,8 @@ const (
 	screenTerminal
 	screenPreinstalled
 	screenServer
+	screenDNS
+	screenSwap
 	screenProgramming
 	screenAIAgents
 	screenPiAgent
@@ -79,6 +81,8 @@ var screenTitles = map[screen]string{
 	screenTerminal:      "Terminal",
 	screenPreinstalled:  "Aplicativos pré-instalados",
 	screenServer:        "Servidor",
+	screenDNS:           "DNS",
+	screenSwap:          "Swap",
 	screenProgramming:   "Programação",
 	screenAIAgents:      "Agentes de IA",
 	screenPiAgent:       "Pi Agent",
@@ -176,7 +180,9 @@ func (m model) menuItemAvailable(item menuItem) bool {
 		return m.profile.isHomeProdArch(m.osID)
 	case item.goTo == screenCasaOS || item.action == "homelab-casaos":
 		return homelab
-	case item.goTo == screenSystem || item.goTo == screenPrograms:
+	case item.goTo == screenSystem:
+		return workstation || server
+	case item.goTo == screenPrograms:
 		return workstation || homelab
 	case item.action == "setup-turing" || item.action == "setup-ollama":
 		return m.profile.prefix == "desktop"
@@ -187,7 +193,9 @@ func (m model) menuItemAvailable(item menuItem) bool {
 	case item.goTo == screenFish || item.goTo == screenFastfetch || item.goTo == screenTerminalTools ||
 		item.action == "setup-fish" || item.action == "setup-fastfetch" || item.action == "terminal-tools":
 		return workstation || homelab
-	case item.goTo == screenServer || item.action == "homelab-dns" || item.action == "homelab-swap":
+	case item.goTo == screenServer || item.goTo == screenSwap || item.action == "setup-swap":
+		return server
+	case item.goTo == screenDNS || item.action == "homelab-dns":
 		return homelab
 	case item.goTo == screenSecurity || item.goTo == screenSSH || item.action == "configure":
 		return workstation || server
@@ -212,7 +220,7 @@ func screenItems(page screen) []menuItem {
 			{title: "Migrar pastas para /mnt/sdk", desc: "Mover dados e criar os links previstos para este perfil", action: "sdk-links"},
 			{title: "Fish", desc: "Configurar o shell Fish", goTo: screenFish},
 			{title: "Fastfetch", desc: "Configurar as informações exibidas no terminal", goTo: screenFastfetch},
-			{title: "Servidor", desc: "Configurar DNS e swap do servidor", goTo: screenServer},
+			{title: screenTitles[screenServer], desc: "Preparação e serviços do servidor", goTo: screenServer},
 			{title: "Papéis de parede", desc: "Copiar as imagens para ~/.wallpapers", action: "wallpapers"},
 			{title: "Noctalia", desc: "Conferir plugins e aplicar a configuração", goTo: screenNoctalia},
 			{title: screenTitles[screenStorage], desc: "Migrar pastas pessoais e preparar ~/Projects", goTo: screenStorage},
@@ -268,9 +276,15 @@ func screenItems(page screen) []menuItem {
 		return []menuItem{{title: "Remover aplicativos", desc: "Desinstalar Alacritty, Meld e Shelly e apagar seus dados", action: "remove-preinstalled"}}
 	case screenServer:
 		return []menuItem{
-			{title: "Liberar porta 53 (DNS)", desc: "Desativar o stub do systemd-resolved e preservar a resolução DNS", action: "homelab-dns"},
-			{title: "Configurar swap", desc: "Ativar 2 GiB de swap persistente", action: "homelab-swap"},
+			{title: screenTitles[screenVPSSetup], desc: "Instalar pacotes básicos e preparar o usuário administrador", goTo: screenVPSSetup},
+			{title: screenTitles[screenDNS], desc: "Configurar a resolução DNS do servidor", goTo: screenDNS},
+			{title: screenTitles[screenSwap], desc: "Preparar memória de troca persistente", goTo: screenSwap},
+			{title: screenTitles[screenCasaOS], desc: "Instalar o CasaOS no Ubuntu", goTo: screenCasaOS},
 		}
+	case screenDNS:
+		return []menuItem{{title: "Liberar porta 53 (DNS)", desc: "Desativar o stub do systemd-resolved e preservar a resolução DNS", action: "homelab-dns"}}
+	case screenSwap:
+		return []menuItem{{title: "Configurar swap", desc: "Criar e ativar um arquivo de swap persistente", action: "setup-swap"}}
 	case screenProgramming:
 		return []menuItem{
 			{title: "Git", desc: "Instalar Git e configurar a assinatura de commits", goTo: screenGit},
@@ -334,10 +348,8 @@ func screenItems(page screen) []menuItem {
 		{title: "Segurança", desc: "Configurar SSH, firewall e Proton Pass", goTo: screenSecurity},
 		{title: "Navegador Web", desc: "Instalar e definir o Firefox como navegador padrão", goTo: screenWebBrowser},
 		{title: "Programação", desc: "Configurar ferramentas de desenvolvimento", goTo: screenProgramming},
-		{title: "CasaOS", desc: "Instalar o CasaOS no Ubuntu", goTo: screenCasaOS},
 		{title: "Agentes de IA", desc: "Configurar agentes e ferramentas de IA", goTo: screenAIAgents},
 		{title: screenTitles[screenPrograms], desc: "Instalar programas e remover aplicativos pré-instalados", goTo: screenPrograms},
-		{title: screenTitles[screenVPSSetup], desc: "Instalar pacotes básicos e preparar o usuário administrador", goTo: screenVPSSetup},
 		{title: "Sair", desc: "Até a próxima!", quit: true},
 	}
 }

@@ -43,8 +43,9 @@ func TestHomeProdSecurityRoutes(t *testing.T) {
 			t.Fatalf("rota HomeProd aceita em %s: %v", hostname, err)
 		}
 	}
-	err := runHomeProdAction(menu.profile, []string{"apply-swap", ""}, sshConsole{})
-	if err == nil || !strings.Contains(err.Error(), "ação administrativa HomeProd inválida") {
+	err := runHomeProdAction(menu.profile, []string{"apply-dns", ""}, sshConsole{})
+	if err == nil || (!strings.Contains(err.Error(), "ação administrativa HomeProd inválida") &&
+		!strings.Contains(err.Error(), "exigem Arch Linux ou Ubuntu")) {
 		t.Fatalf("subcomando administrativo indevido: %v", err)
 	}
 }

@@ -32,7 +32,7 @@ func runHomelabAction(device profile, args []string, console sshConsole) error {
 	}
 	if len(args) == 2 {
 		if args[0] == "save-backup" {
-			return writeHomelabBackup(args[1])
+			return writeServerBackup(args[1])
 		}
 		return runPrivilegedServerAction(device, "ubuntu", args[0], args[1])
 	}
@@ -98,9 +98,17 @@ func runPrivilegedServerAction(device profile, osID, action, connection string) 
 		backup := func(data []byte) (string, error) { return backupSSHDAsUser(ctx, account, data) }
 		return hardenServerSSH(device, osID, sshConfig, account.Username, connection, commands, systemSSHCommands(), backup)
 	case "apply-dns":
-		return homelabDNSPaths().apply(commands, systemSSHCommands(), homelabBackupAsUser(ctx, account, "DNS"))
+		return homelabDNSPaths().apply(commands, systemSSHCommands(), serverBackupAsUser(ctx, account, device.prefix, "DNS"))
 	case "apply-swap":
-		return applyHomelabSwap(ctx, "/etc/fstab", "/swapfile-homelab", 2*gibibyte, commands, systemSSHCommands(), homelabBackupAsUser(ctx, account, "Swap"))
+		path, size := "/swapfile-homelab", int64(2*gibibyte)
+		if device.prefix == "homeprod" {
+			path = homeProdSwapPath
+			size, err = readHomeProdSwapSize()
+			if err != nil {
+				return err
+			}
+		}
+		return applyServerSwap(ctx, "/etc/fstab", path, size, commands, systemSSHCommands(), serverBackupAsUser(ctx, account, device.prefix, "Swap"))
 	case "apply-firewall":
 		if device.prefix == "homeprod" {
 			return applyHomeProdFirewall(ctx, account.Username, connection)

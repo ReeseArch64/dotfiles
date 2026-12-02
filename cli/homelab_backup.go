@@ -16,17 +16,17 @@ type homelabBackup struct {
 	ResolverLink string
 }
 
-func homelabBackupAsUser(ctx context.Context, account *user.User, category string) func(homelabBackup) (string, error) {
+func serverBackupAsUser(ctx context.Context, account *user.User, profileID, category string) func(homelabBackup) (string, error) {
 	return func(backup homelabBackup) (string, error) {
 		data, err := json.Marshal(backup)
 		if err != nil {
 			return "", err
 		}
-		return saveBackupAsUser(ctx, account, data, "--homelab", "save-backup", category)
+		return saveBackupAsUser(ctx, account, data, "--"+profileID, "save-backup", category)
 	}
 }
 
-func writeHomelabBackup(category string) error {
+func writeServerBackup(category string) error {
 	if os.Geteuid() == 0 {
 		return errors.New("execute o backup como usuário normal")
 	}
