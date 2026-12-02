@@ -153,7 +153,7 @@ func runPrivilegedDocker(device profile) error {
 		if err := applyHomeProdDocker("/etc/docker", commands, os.Stdout, save); err != nil {
 			return err
 		}
-		return enableHomeProdDocker("/etc/docker/daemon.json", account.Username, commands, os.Stdout)
+		return enableHomeProdDocker("/etc/docker/daemon.json", account.Username, "/usr/lib/modules", commands, os.Stdout)
 	}
 	return applyDockerDaemon("/etc/docker", systemSSHCommands(), os.Stdout, save)
 }

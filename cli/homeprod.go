@@ -13,7 +13,7 @@ func runHomeProdAction(device profile, args []string, console sshConsole) error 
 	osID := systemOSID()
 	if len(args) == 1 {
 		switch args[0] {
-		case "packages", "user", "apply-user", "generate", "setup-fish", "setup-fastfetch", "terminal-tools", "setup-docker", "enable-docker", "apply-enable-docker":
+		case "packages", "user", "apply-user", "generate", "setup-fish", "setup-fastfetch", "terminal-tools", "setup-docker", "enable-docker", "apply-enable-docker", "setup-kuma":
 			if osID != "arch" {
 				return errors.New("esta ação do HomeProd exige Arch Linux (ID=arch em /etc/os-release)")
 			}
@@ -34,7 +34,7 @@ func runHomeProdAction(device profile, args []string, console sshConsole) error 
 					return err
 				}
 				defer unlock()
-				return enableHomeProdDocker("/etc/docker/daemon.json", account.Username, console.commands, console.output)
+				return enableHomeProdDocker("/etc/docker/daemon.json", account.Username, "/usr/lib/modules", console.commands, console.output)
 			default:
 				return runHomeProdTools(&console, args[0])
 			}

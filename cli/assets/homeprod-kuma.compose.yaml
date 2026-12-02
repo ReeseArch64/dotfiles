@@ -1,8 +1,22 @@
+name: homeprod-kuma
+
 services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2.5.13@sha256:d4cc60d8f4f2b103425ae4206ddbb2f2cc8f01b3280c7b9f9b4f1a5dc9eb279e
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - kuma-data:/app/data
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: local
+
   cloudflared:
     image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
     command: ["tunnel", "--no-autoupdate", "run", "--token-file", "/run/secrets/cloudflared_token"]
-    user: "${KUMA_TUNNEL_UID:?Informe o UID do dono do token}:${KUMA_TUNNEL_GID:?Informe o GID do dono do token}"
+    user: "@UID@:@GID@"
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
@@ -13,6 +27,9 @@ services:
     logging:
       driver: local
 
+volumes:
+  kuma-data:
+
 secrets:
   cloudflared_token:
-    file: ./secrets/cloudflared.token
+    file: ./cloudflared.token

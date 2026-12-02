@@ -77,6 +77,19 @@ func (m model) dependencyBlock(item menuItem) string {
 			}
 		}
 	}
+	if item.action == "setup-kuma" && m.profile.isHomeProdArch(m.osID) {
+		if !m.docker.loaded {
+			return "Verificando requisitos…"
+		}
+		if !m.docker.active {
+			return "Inicie o serviço em Iniciar e habilitar Docker"
+		}
+		for _, name := range m.docker.missing {
+			if name == "docker-compose" {
+				return "Instale o Docker Compose em Configurar Docker"
+			}
+		}
+	}
 	workstation := m.profile.sshKeyName() != ""
 	_, login := miseLoginForScreen(m.screen)
 	if !workstation && !(m.profile.isHomeProdArch(m.osID) && login) {

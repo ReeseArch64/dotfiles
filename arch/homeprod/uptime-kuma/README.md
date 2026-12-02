@@ -1,49 +1,23 @@
 # Uptime Kuma no HomeProd
 
-O Kuma monitora serviços externos. O painel fica ligado apenas a `127.0.0.1:3001` na VPS; não é preciso abrir portas no UFW. Use o acesso por SSH ou o túnel Cloudflare protegido pelo Access. Use Docker Engine 28 ou mais novo: versões anteriores têm uma limitação conhecida na publicação em loopback que pode permitir acesso por outras máquinas no mesmo segmento de rede.
+O Kuma monitora serviços externos. A porta do painel fica ligada apenas a `127.0.0.1:3001`, e o conector Cloudflare se comunica com o Kuma pela rede privada do Compose. Não é preciso abrir portas no UFW.
 
-## Subir e acessar
+## Subir pela CLI
 
-Na CLI do HomeProd, use **Programação → Docker → Configurar Docker**. Para uma instalação já preparada, **Iniciar e habilitar Docker** corrige a ativação no boot e a associação ao grupo `docker`. Abra outra sessão SSH para que o grupo passe a valer. Copie o `compose.yaml` para um diretório dedicado na VPS e confira a versão:
+1. Se necessário, execute **Programação → Docker → Configurar Docker** e reabra a sessão SSH para carregar o grupo `docker`. A ação do Kuma exige acesso ao Docker local e Docker Engine 28 ou mais novo.
+2. Execute **Programação → Docker → Subir Uptime Kuma e Cloudflare Tunnel**. Não é preciso copiar arquivos, criar um projeto Compose nem trocar de diretório. A CLI verifica se o hostname redireciona para o Cloudflare Access, usa o Compose embutido e exibe o estado dos contêineres.
+3. Abra [uptime.reesearch64.com](https://uptime.reesearch64.com), passe pelo Cloudflare Access e crie a conta administrativa do Kuma na primeira visita. Use o painel para gerir monitores e alertas; use `lazydocker` via SSH para acompanhar os contêineres.
 
-```sh
-sudo docker version --format '{{.Server.Version}}'
-```
+O túnel deve estar previamente configurado no Cloudflare, com origem `http://uptime-kuma:3001`, DNS do hostname e uma política privada no Cloudflare Access. A CLI não cria o túnel nem muda o DNS ou a política. Ela guarda o token em `~/.config/dotfiles/uptime-kuma/cloudflared.token` (ou sob `$XDG_CONFIG_HOME`), com permissão `0600`. Se o token da stack anterior estiver em `~/services/homeprod-kuma/secrets/cloudflared.token`, a CLI reaproveita uma cópia sem alterar os arquivos antigos; senão, pede o token do conector sem eco. O token não é passado como argumento, variável de ambiente ou configuração em Git.
 
-Se o Docker Engine for 28 ou mais novo, suba a stack:
+A ação pode ser repetida. O projeto é `homeprod-kuma` e o volume `homeprod-kuma_kuma-data` preserva a base SQLite, usuários, monitores e notificações. Trate o volume e os backups como sensíveis. Pare o Kuma antes de copiar o volume para um backup consistente, proteja a cópia e não remova o volume ao recriar os contêineres. As imagens são fixadas por versão e digest no [Compose embutido](../../../cli/assets/homeprod-kuma.compose.yaml).
 
-```sh
-sudo docker compose config --quiet
-sudo docker compose up -d
-sudo docker compose ps
-```
+## Acesso por SSH
 
-O `ps` deve mostrar `127.0.0.1:3001->3001/tcp`, nunca `0.0.0.0:3001` ou `[::]:3001`.
-
-No seu computador, crie o túnel SSH e deixe o comando aberto enquanto usa o painel:
+Caso precise diagnosticar o painel sem passar pelo Cloudflare, rode no seu computador:
 
 ```sh
 ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:3001:127.0.0.1:3001 alsgy@ENDERECO_DA_VPS
 ```
 
-Abra `http://127.0.0.1:3001` e crie a conta administrativa com senha forte. Se a porta 3001 já estiver em uso no seu computador, use 13001 no lado local do túnel e abra `http://127.0.0.1:13001`.
-
-## Cloudflare Tunnel
-
-O arquivo `compose.tunnel.yaml` adiciona o `cloudflared` na rede privada do Compose, sem portas publicadas. Na rota do túnel, use `http://uptime-kuma:3001` como origem e preserve a validação de tokens do Cloudflare Access. Restrinja o aplicativo Access ao e-mail autorizado antes de iniciar o conector. Não use a rede do host nem wildcard no DNS.
-
-No diretório da stack, crie uma `.env` somente com `KUMA_TUNNEL_UID` e `KUMA_TUNNEL_GID`, usando os valores de `id -u` e `id -g` do dono do token. Guarde o token do túnel gerenciado remotamente em `secrets/cloudflared.token` (diretório `0700`, arquivo `0600`). O Compose monta o token como arquivo; não o passe por argumento ou variável e não o copie para o Git.
-
-```sh
-sudo docker compose -f compose.yaml -f compose.tunnel.yaml config --quiet
-sudo docker compose -f compose.yaml -f compose.tunnel.yaml up -d
-sudo docker compose -f compose.yaml -f compose.tunnel.yaml ps
-```
-
-Em uma sessão de navegador sem login, `https://uptime.reesearch64.com` deve pedir autenticação no Cloudflare Access, nunca exibir diretamente o painel. As rotas do mesmo túnel que ainda apontam para `127.0.0.1` do conector não acessam serviços do host.
-
-## Dados e gestão
-
-- O volume `homeprod-kuma_kuma-data` conserva a base SQLite, usuários, monitores e configurações de notificações. Trate o volume e seus backups como sensíveis: podem conter URLs privadas, cabeçalhos e tokens. Não coloque credenciais no Compose nem no Git; configure-as pela interface e guarde os backups criptografados. Para copiar o volume de forma consistente, pare o Kuma durante o backup. `docker compose down -v` apaga o volume.
-- A imagem oficial está fixada por versão e digest; atualize os dois deliberadamente, com backup antes de recriar o contêiner. O Kuma não tem acesso ao socket do Docker.
-- Gerencie monitores e alertas pelo painel do Kuma e contêineres pelo `lazydocker` em SSH. Para ver a stack com o túnel, execute `lazydocker -f compose.yaml -f compose.tunnel.yaml` no diretório da stack. O grupo `docker` equivale a acesso administrativo; não o conceda a usuários que não administram a VPS. Não exponha uma página de status por padrão.
+Com o túnel SSH aberto, use `http://127.0.0.1:3001`. Se a porta local 3001 estiver ocupada, use 13001 no lado local do túnel.

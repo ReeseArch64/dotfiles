@@ -30,12 +30,12 @@ func configureHomeProdDocker(c *sshConsole) error {
 	if err != nil {
 		return err
 	}
-	return c.commands.interactive("sudo", "--", executable, "--apply-docker")
+	return c.loggedTerminal("sudo", "--", executable, "--apply-docker")
 }
 
 func showHomeProdDockerStartPlan(output io.Writer) {
 	fmt.Fprintln(output, "Ativar docker.service agora e no boot. Contêineres existentes com política de reinício podem voltar a rodar e a publicar suas portas.")
-	fmt.Fprintln(output, "Adicionar o usuário atual ao grupo docker para usar Docker e LazyDocker sem sudo. O grupo concede acesso equivalente a root.")
+	fmt.Fprintln(output, "Criar o grupo docker se estiver ausente e adicionar o usuário atual. O grupo permite usar Docker e LazyDocker sem sudo e concede acesso equivalente a root.")
 }
 
 func confirmHomeProdDockerStart(c *sshConsole) error {
@@ -47,7 +47,7 @@ func confirmHomeProdDockerStart(c *sshConsole) error {
 	if err != nil {
 		return err
 	}
-	return c.commands.interactive("sudo", "--", executable, "--homeprod", "apply-enable-docker")
+	return c.loggedTerminal("sudo", "--", executable, "--homeprod", "apply-enable-docker")
 }
 
 func homeProdDockerHasLoopback(data []byte) bool {
@@ -58,7 +58,30 @@ func homeProdDockerHasLoopback(data []byte) bool {
 	return json.Unmarshal(data, &config) == nil && config.IP == "127.0.0.1" && config.Networks["bridge"][homeProdDockerBinding] == "127.0.0.1"
 }
 
-func enableHomeProdDocker(path, username string, commands sshCommands, output io.Writer) error {
+func checkHomeProdKernelModules(modulesDir string, commands sshCommands) error {
+	kernel, err := commands.capture("", "uname", "-r")
+	if err != nil {
+		return err
+	}
+	kernel = strings.TrimSpace(kernel)
+	if kernel == "" || kernel == "." || kernel == ".." || filepath.Base(kernel) != kernel {
+		return errors.New("não foi possível identificar a versão do kernel em execução")
+	}
+	path := filepath.Join(modulesDir, kernel)
+	info, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("faltam os módulos do kernel em execução (%s). Se o kernel foi atualizado, reinicie a VPS no kernel instalado antes de iniciar o Docker", kernel)
+	}
+	if err != nil {
+		return fmt.Errorf("consultar módulos do kernel: %w", err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("diretório de módulos do kernel inválido: %s", path)
+	}
+	return nil
+}
+
+func enableHomeProdDocker(path, username, modulesDir string, commands sshCommands, output io.Writer) error {
 	if err := sshRegular(path, false); err != nil {
 		return fmt.Errorf("prepare o Docker em Configurar Docker antes de iniciar: %w", err)
 	}
@@ -93,7 +116,18 @@ func enableHomeProdDocker(path, username string, commands sshCommands, output io
 	if _, err := commands.capture("", "dockerd", "--validate", "--config-file", path); err != nil {
 		return fmt.Errorf("validar daemon.json: %w", err)
 	}
-	if err := commands.interactive("systemctl", "enable", "--now", dockerService); err != nil {
+	if !isActive(dockerService, commands) {
+		if err := checkHomeProdKernelModules(modulesDir, commands); err != nil {
+			return err
+		}
+	}
+	if _, err := commands.capture("", "groupadd", "--system", "--force", "docker"); err != nil {
+		return fmt.Errorf("preparar grupo de sistema docker: %w", err)
+	}
+	if _, err := commands.capture("", "systemctl", "enable", "--now", dockerService); err != nil {
+		if log, journalErr := commands.capture("", "journalctl", "-u", dockerService, "-b", "-n", "15", "--no-pager", "-o", "cat"); journalErr == nil && strings.TrimSpace(log) != "" {
+			fmt.Fprintln(output, "Últimos registros do Docker:", "\n"+strings.TrimSpace(log))
+		}
 		return fmt.Errorf("ativar docker.service: %w", err)
 	}
 	fmt.Fprintln(output, "docker.service iniciado e habilitado no boot.")

@@ -244,7 +244,7 @@ func TestMenuStructureAndAvailability(t *testing.T) {
 			menu.status.sshReady = true
 			menu.statusRequest = 1
 			menu.dependency = dependencyResult{request: 1}
-			menu.docker = dockerStatus{loaded: true, firefox: true}
+			menu.docker = dockerStatus{loaded: true, firefox: true, active: true}
 			for page := screenMain; page < screenJob; page++ {
 				menu.screen = page
 				items := menu.items()

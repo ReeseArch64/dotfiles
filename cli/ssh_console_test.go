@@ -12,6 +12,16 @@ import (
 	"testing"
 )
 
+func TestLoggedTerminalKeepsChildOutputAfterFailure(t *testing.T) {
+	c := terminalConsole()
+	var details bytes.Buffer
+	c.output = &details
+	err := c.loggedTerminal("sh", "-c", "printf 'saída normal\\n'; printf 'falha detalhada\\n' >&2; exit 1")
+	if err == nil || !strings.Contains(details.String(), "saída normal") || !strings.Contains(details.String(), "falha detalhada") {
+		t.Fatalf("saída não preservada: %q, erro: %v", details.String(), err)
+	}
+}
+
 func newSSHConsoleTest(t *testing.T) (*sshConsole, string, string) {
 	t.Helper()
 	if _, err := exec.LookPath("ssh-keygen"); err != nil {

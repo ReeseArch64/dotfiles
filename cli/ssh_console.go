@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -23,7 +24,15 @@ type sshCommands struct {
 }
 
 func runInTerminal(cmd *exec.Cmd) error {
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if cmd.Stdin == nil {
+		cmd.Stdin = os.Stdin
+	}
+	if cmd.Stdout == nil {
+		cmd.Stdout = os.Stdout
+	}
+	if cmd.Stderr == nil {
+		cmd.Stderr = os.Stderr
+	}
 	return cmd.Run()
 }
 
@@ -163,6 +172,22 @@ type sshConsole struct {
 
 func terminalConsole() sshConsole {
 	return sshConsole{input: bufio.NewReader(os.Stdin), output: os.Stdout, commands: systemSSHCommands()}
+}
+
+// Keep sudo on the controlling terminal for authentication, but retain the
+// child's output after the TUI takes back the screen.
+func (c *sshConsole) loggedTerminal(argv ...string) error {
+	var details bytes.Buffer
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Stdout, cmd.Stderr = &details, &details
+	err := c.commands.terminal(cmd)
+	if details.Len() != 0 {
+		fmt.Fprintln(c.output, strings.TrimSpace(details.String()))
+	}
+	if err != nil {
+		return fmt.Errorf("%s falhou; consulte os detalhes: %w", argv[0], err)
+	}
+	return nil
 }
 
 func (c *sshConsole) prompt(label string) (string, error) {

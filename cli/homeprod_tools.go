@@ -58,6 +58,8 @@ func runHomeProdTools(c *sshConsole, action string) error {
 		return configureHomeProdDocker(c)
 	case "enable-docker":
 		return confirmHomeProdDockerStart(c)
+	case "setup-kuma":
+		return setupHomeProdKuma(c)
 	default:
 		return errors.New("ferramenta do HomeProd inválida")
 	}
