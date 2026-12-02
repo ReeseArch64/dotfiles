@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestHomeProdToolRoutesOnlyOnArch(t *testing.T) {
@@ -59,6 +61,38 @@ func TestHomeProdToolRoutesOnlyOnArch(t *testing.T) {
 		}
 		if len(found) != 1 || !slices.Equal(found[0], tt.args) || consoleActionForArgs(found[0]) == nil {
 			t.Fatalf("rotas de %s: %v", screenTitles[tt.page], found)
+		}
+	}
+}
+
+func TestHomeProdFastfetchRendersFaceWithoutTerminalPixels(t *testing.T) {
+	for _, tool := range []string{"fastfetch", "chafa", "fish"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s necessário para testar a renderização", tool)
+		}
+	}
+	home := t.TempDir()
+	config := filepath.Join(home, "custom-config")
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", config)
+	t.Setenv("TERM", "xterm-256color")
+	for src, dst := range map[string]string{
+		"arch/homeprod/fastfetch/config.jsonc": filepath.Join(config, "fastfetch", "config.jsonc"),
+		"arch/homeprod/fish/config.fish":       filepath.Join(config, "fish", "config.fish"),
+		"cachyos/fastfetch/face.jpg":           filepath.Join(home, ".face"),
+	} {
+		data, err := os.ReadFile(filepath.Join("..", src))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sdkTestFile(t, dst, string(data))
+	}
+	for _, args := range [][]string{{"fastfetch", "--show-errors", "--structure", "os"}, {"fish", "-i", "-c", "fish_greeting"}} {
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		out, err := exec.CommandContext(ctx, args[0], args[1:]...).CombinedOutput()
+		cancel()
+		if err != nil || !strings.ContainsAny(string(out), "▀▄█▌▐▖▗▘▝") {
+			t.Fatalf("%v não renderizou ~/.face sem terminal: %v\n%s", args, err, out)
 		}
 	}
 }

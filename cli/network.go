@@ -57,7 +57,10 @@ func (c *sshConsole) ensurePackages(packages ...string) error {
 	if len(missing) == 0 {
 		return nil
 	}
-	return c.commands.interactive(append([]string{"sudo", "pacman", "-S", "--needed", "--"}, missing...)...)
+	if err := c.commands.interactive(append([]string{"sudo", "pacman", "-S", "--needed", "--"}, missing...)...); err != nil {
+		return fmt.Errorf("instalar pacotes (%s): %w", strings.Join(missing, ", "), err)
+	}
+	return nil
 }
 
 func (c *sshConsole) privileged(action string) error {

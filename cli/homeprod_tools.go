@@ -99,7 +99,7 @@ func configureHomeProdTerminal(c *sshConsole, username string, fish bool) error 
 	if err := sshRegular(source, false); err != nil {
 		return err
 	}
-	if err := c.ensurePackages("fastfetch", "chafa"); err != nil {
+	if err := c.ensurePackages(archFastfetchPackages...); err != nil {
 		return err
 	}
 	if err := ensureProfilePhoto(cachyosAsset(c.home, "fastfetch", "face.jpg"), filepath.Join(c.home, ".face"), filepath.Join(c.home, "fastfetch")); err != nil {

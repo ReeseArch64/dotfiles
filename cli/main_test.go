@@ -44,10 +44,7 @@ func TestMenuSelectsSSHKeyByHostname(t *testing.T) {
 			if got := m.profile.sshKeyName(); got != tt.keyName {
 				t.Fatalf("nome da chave = %q, esperado %q", got, tt.keyName)
 			}
-			want := []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "CasaOS", "Agentes de IA", "Programas", "Sair"}
-			if tt.hostname == "homeprod-alan" {
-				want = slices.Insert(want, 7, "Preparar VPS")
-			}
+			want := []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "CasaOS", "Agentes de IA", "Programas", "Preparar VPS", "Sair"}
 			if items := menuTitles(m.items()); !slices.Equal(items, want) {
 				t.Fatalf("opções = %v, esperado %v", items, want)
 			}
@@ -228,19 +225,22 @@ func TestMenuSelectsSSHKeyByHostname(t *testing.T) {
 
 func TestMenuStructureAndAvailability(t *testing.T) {
 	for _, tt := range []struct {
-		hostname string
-		main     []string
-		security []string
-		ssh      []string
+		hostname, osID string
+		main           []string
+		security       []string
+		ssh            []string
 	}{
-		{"desktop", []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "Agentes de IA", "Programas", "Sair"}, []string{"SSH", "Firewall", "Proton Pass"}, []string{"Configurar SSH", "Criar chave SSH", "Chaves autorizadas"}},
-		{"laptop", []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "Agentes de IA", "Programas", "Sair"}, []string{"SSH", "Firewall", "Proton Pass"}, []string{"Configurar SSH", "Criar chave SSH", "Chaves autorizadas"}},
-		{"homelab", []string{"Sistema Operacional", "Segurança", "CasaOS", "Programas", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
-		{"homeprod", []string{"Sistema Operacional", "Segurança", "Programação", "Programas", "Preparar VPS", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH", "Criar chave SSH"}},
-		{"unknown", []string{"Sair"}, nil, nil},
+		{"desktop", "cachyos", []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "Agentes de IA", "Programas", "Sair"}, []string{"SSH", "Firewall", "Proton Pass"}, []string{"Configurar SSH", "Criar chave SSH", "Chaves autorizadas"}},
+		{"laptop", "cachyos", []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "Agentes de IA", "Programas", "Sair"}, []string{"SSH", "Firewall", "Proton Pass"}, []string{"Configurar SSH", "Criar chave SSH", "Chaves autorizadas"}},
+		{"homelab", "ubuntu", []string{"Sistema Operacional", "Segurança", "CasaOS", "Programas", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
+		{"homeprod", "arch", []string{"Sistema Operacional", "Segurança", "Programação", "Programas", "Preparar VPS", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH", "Criar chave SSH"}},
+		{"homeprod", "ubuntu", []string{"Segurança", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
+		{"homeprod", "cachyos", []string{"Sair"}, nil, nil},
+		{"homelab", "arch", []string{"Sair"}, nil, nil},
+		{"unknown", "arch", []string{"Sair"}, nil, nil},
 	} {
-		t.Run(tt.hostname, func(t *testing.T) {
-			menu := newMenuForOS(tt.hostname, "arch")
+		t.Run(tt.hostname+"/"+tt.osID, func(t *testing.T) {
+			menu := newMenuForOS(tt.hostname, tt.osID)
 			menu.status.sshReady = true
 			menu.statusRequest = 1
 			menu.dependency = dependencyResult{request: 1}
@@ -255,7 +255,7 @@ func TestMenuStructureAndAvailability(t *testing.T) {
 					}
 					items[i].disabled = false
 				}
-				if !slices.Equal(items, screenItems(page, menu.profile)) {
+				if !slices.Equal(items, screenItems(page)) {
 					t.Fatalf("estrutura diferente em %s: %v", screenTitles[page], items)
 				}
 				switch page {
@@ -278,7 +278,7 @@ func TestMenuStructureAndAvailability(t *testing.T) {
 }
 
 func TestMenuNavigationSkipsUnavailableItems(t *testing.T) {
-	menu := newMenu("homelab")
+	menu := newMenuForOS("homelab", "ubuntu")
 	if got := menu.menuCursor(menu.items()); got != 0 {
 		t.Fatalf("seleção inicial deveria ser Sistema Operacional: %d", got)
 	}

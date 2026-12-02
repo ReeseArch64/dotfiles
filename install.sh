@@ -1,6 +1,19 @@
 #!/bin/sh
 set -eu
 
+refresh_homeprod_template() {
+    asset=$1
+    old_checksum=$2
+    target=$dotfiles_dir/$asset
+    if [ -f "package/$asset" ] && [ -f "$target" ] && [ ! -L "$target" ] &&
+        [ ! -L "$dotfiles_dir/arch" ] && [ ! -L "$dotfiles_dir/arch/homeprod" ] &&
+        [ ! -L "${target%/*}" ] &&
+        [ "$(sha256sum < "$target")" = "$old_checksum  -" ]
+    then
+        install -m 0644 "package/$asset" "$target"
+    fi
+}
+
 main() {
     : "${HOME:?HOME precisa estar definido}"
     case "$(uname -m)" in
@@ -35,6 +48,9 @@ main() {
                 cp -Rn -- "package/$environment/." "$dotfiles_dir/$environment/"
             fi
         done
+        # Replace only the unmodified v1.39 HomeProd templates.
+        refresh_homeprod_template arch/homeprod/fish/config.fish 1f9706b36b386644290a79bde1df7ca23dc0f3cbeda3b38be4bf97627ba780c3
+        refresh_homeprod_template arch/homeprod/fastfetch/config.jsonc f5007bc30e17fe5feab8c9be83a10a7330e58f35f9f76c932fec9411fda3b754
         if [ -d package/cachyos ]; then
             fish_template=$dotfiles_dir/cachyos/fish/config.fish
             # The 1.7.x template predates the dependency checks in fish_greeting.

@@ -9,7 +9,8 @@ import (
 )
 
 var misePackages = []string{
-	"base-devel", "curl", "git", "unzip", "re2c",
+	"base-devel", "curl", "git", "re2c",
+	"unzip", "zip", "xz", "glu", // Flutter's Linux prerequisites not guaranteed on a minimal Arch install.
 	"openssl", "bzip2", "zlib", "readline", "libyaml", "libffi", "sqlite", "tk",
 	"libxml2", "libxslt", "libzip", "oniguruma", "icu", "gmp", "libsodium",
 	"libpng", "libjpeg-turbo", "freetype2", "libwebp", "libsecret",

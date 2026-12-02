@@ -11,7 +11,7 @@ A CLI identifica a máquina pelo hostname e mostra o ambiente e o autor no menu.
 
 O identificador pode aparecer como parte do hostname separada por hífen, como em `desktop-alan`. A CLI ignora maiúsculas e minúsculas. Nomes sem identificador ou com mais de um perfil aparecem como **Sem suporte**.
 
-Os atalhos das ações compartilhadas são os mesmos em todos os perfis. Opções indisponíveis aparecem em cinza e ficam desabilitadas. Quando o Homelab oferece uma ação compartilhada de SSH ou firewall, ela usa o procedimento do Ubuntu.
+Todos os perfis exibem os mesmos menus, opções e atalhos, na mesma ordem. Opções indisponíveis no perfil ou sistema aparecem em cinza e ficam desabilitadas. Quando o Homelab oferece uma ação compartilhada de SSH ou firewall, ela usa o procedimento do Ubuntu.
 
 A CLI mostra o progresso, os resultados e os requisitos dentro dos menus. Ações que removem dados, movem pastas ou podem interromper o acesso pedem confirmação em um diálogo com **Cancelar** pré-selecionado. Use as setas e Enter para escolher. `sudo`, gerenciadores de pacotes, passphrases e logins externos ainda podem abrir seus próprios prompts no terminal.
 
@@ -51,7 +51,7 @@ Mantenha a sessão original aberta e o console do provedor disponível. Teste um
 
 No HomeProd com Arch, execute as demais ações como `alsgy`:
 
-- **Sistema Operacional → Fish e Fastfetch:** aplica modelos para SSH. O Fish só exibe a saudação em sessões interativas e ativa o Mise se estiver instalado. O Fastfetch usa o logotipo do Arch, ou a foto no Fish quando Chafa estiver disponível.
+- **Sistema Operacional → Fish e Fastfetch:** aplica modelos para SSH. O Fish só exibe a saudação em sessões interativas e ativa o Mise se estiver instalado. O Fastfetch usa o Chafa externo para renderizar `~/.face` tanto na saudação quanto no comando manual, sem precisar do ImageMagick. Após atualizar a CLI, reaplique as duas ações para atualizar as configurações ativas.
 - **Programas → Ferramentas Essenciais e Ferramentas de Terminal:** a primeira ação é a mesma de **Preparar VPS → Instalar pacotes básicos**. A segunda instala `bat`, `jq`, `ripgrep`, `fd`, `fzf`, `ncdu`, `eza`, `btop`, `tmux` e `tree` pelo Pacman, sem AUR ou ferramentas gráficas.
 - **Programação → Git, Mise e Login das CLIs:** preserva identidade e assinatura Git existentes; instala a configuração completa do Mise e habilita os logins individuais. Os logins que oferecem modo remoto usam código de dispositivo ou link no computador local. Outros serviços podem exigir token ou configuração adicional; nenhum login é iniciado automaticamente na instalação.
 - **Programação → Docker:** instala Docker, Compose, Buildx e LazyDocker. Valida `daemon.json` com publicação padrão em `127.0.0.1`, mas **não inicia nem habilita** o daemon ou o socket. Não inicia contêineres, não altera o firewall e não configura Cloudflare Tunnel. Se já houver serviço ou socket ativo ou habilitado, a configuração para e pede revisão. O `127.0.0.1` é um padrão, não um bloqueio para publicações explícitas; não use `-p 0.0.0.0:...` nem configure listeners públicos enquanto a VPS tiver de manter as portas fechadas.
@@ -159,7 +159,7 @@ No Desktop e Laptop, **Agentes de IA → Pi Agent → Configurar Pi Agent** prep
 
 ## Instalação
 
-O instalador baixa a última release para Linux `amd64`, verifica o SHA-256 e instala o binário em `~/.local/bin`. Prepara `~/.dotfiles` e adiciona os arquivos Arch, CachyOS e Ubuntu que estiverem faltando. Também atualiza os modelos originais do Fish da série `1.7.x`, do Mise das versões `1.10` a `1.22` e dos atalhos do Niri com Alacritty. O Go é necessário para compilar, e o OpenSSH é necessário ao gerar uma chave.
+O instalador baixa a última release para Linux `amd64`, verifica o SHA-256 e instala o binário em `~/.local/bin`. Prepara `~/.dotfiles` e adiciona os arquivos Arch, CachyOS e Ubuntu que estiverem faltando. Também atualiza os modelos originais do Fish da série `1.7.x`, do Mise das versões `1.10` a `1.22` dos atalhos do Niri com Alacritty e do Fish/Fastfetch do HomeProd na versão `1.39.0`. O Go é necessário para compilar, e o OpenSSH é necessário ao gerar uma chave.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ReeseArch64/dotfiles/main/install.sh | sh

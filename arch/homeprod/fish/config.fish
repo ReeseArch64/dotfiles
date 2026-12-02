@@ -14,20 +14,8 @@ if set -l gpg_tty (tty 2>/dev/null)
 end
 
 function fish_greeting
-    if not command -q fastfetch
-        return
-    end
-    set -l config_dir "$HOME/.config"
-    if set -q XDG_CONFIG_HOME; and string match -q '/*' -- "$XDG_CONFIG_HOME"
-        set config_dir "$XDG_CONFIG_HOME"
-    end
-    set -l config "$config_dir/fastfetch/config.jsonc"
-    if not test -r "$config"
-        fastfetch --logo arch
-    else if command -q chafa; and test -r "$HOME/.face"
-        fastfetch --config "$config" --logo-type chafa --logo "$HOME/.face"
-    else
-        fastfetch --config "$config"
+    if command -q fastfetch
+        fastfetch
     end
 end
 

@@ -151,7 +151,7 @@ type menuItem struct {
 }
 
 func (m model) items() []menuItem {
-	items := screenItems(m.screen, m.profile)
+	items := screenItems(m.screen)
 	for i := range items {
 		items[i].disabled = !m.menuItemAvailable(items[i])
 		if reason := m.dependencyBlock(items[i]); reason != "" {
@@ -167,7 +167,8 @@ func (m model) menuItemAvailable(item menuItem) bool {
 		return true
 	}
 	workstation := m.profile.sshKeyName() != ""
-	homelab := m.profile.prefix == "homelab"
+	homelab := m.profile.prefix == "homelab" && m.osID == "ubuntu"
+	server := homelab || m.profile.isHomeProdArch(m.osID) || m.profile.prefix == "homeprod" && m.osID == "ubuntu"
 	switch {
 	case item.quit:
 		return true
@@ -189,23 +190,16 @@ func (m model) menuItemAvailable(item menuItem) bool {
 	case item.goTo == screenServer || item.action == "homelab-dns" || item.action == "homelab-swap":
 		return homelab
 	case item.goTo == screenSecurity || item.goTo == screenSSH || item.action == "configure":
-		return workstation || m.profile.isServer()
+		return workstation || server
 	case item.goTo == screenFirewall || item.action == "firewall":
-		return m.profile.isServer() || workstation && m.status.sshReady
+		return server || workstation && m.status.sshReady
 	default:
 		return workstation
 	}
 }
 
-func screenItems(page screen, device profile) []menuItem {
-	firewallDesc := "Ativar o UFW e aplicar a política da LAN"
-	sshDesc := "Configurar SSH e gerenciar chaves autorizadas"
-	keyDesc := "Gerar um par de chaves Ed25519"
-	if device.prefix == "homeprod" {
-		firewallDesc = "Ativar o UFW e liberar só a porta SSH da sessão"
-		sshDesc = "Configurar o acesso à VPS ou criar a chave de saída"
-		keyDesc = "Gerar ~/.ssh/id_homeprod para acessar outros serviços"
-	}
+func screenItems(page screen) []menuItem {
+	const firewallDesc = "Ativar o UFW e aplicar a política de rede"
 	switch page {
 	case screenVPSSetup:
 		return []menuItem{
@@ -260,11 +254,8 @@ func screenItems(page screen, device profile) []menuItem {
 	case screenDrivers:
 		return []menuItem{{title: "Instalar headers e utilitários gráficos", action: "drivers"}}
 	case screenDocker:
-		if device.prefix == "homeprod" {
-			return []menuItem{{title: "Preparar Docker e Compose", desc: "Configurar sem iniciar o serviço nem publicar portas", action: "setup-docker"}}
-		}
 		return []menuItem{
-			{title: "Configurar Docker", desc: "Instalar Docker, Compose, Buildx, Machine e LazyDocker", action: "setup-docker"},
+			{title: "Configurar Docker", desc: "Instalar Docker e aplicar a configuração do ambiente", action: "setup-docker"},
 			{title: "Ambiente Sandbox", desc: "Criar um Distrobox Arch Linux com Docker", action: "setup-distrobox"},
 		}
 	case screenFish:
@@ -281,20 +272,14 @@ func screenItems(page screen, device profile) []menuItem {
 			{title: "Configurar swap", desc: "Ativar 2 GiB de swap persistente", action: "homelab-swap"},
 		}
 	case screenProgramming:
-		items := []menuItem{
-			{title: "Git", desc: "Instalar Git e configurar a assinatura GPG", goTo: screenGit},
+		return []menuItem{
+			{title: "Git", desc: "Instalar Git e configurar a assinatura de commits", goTo: screenGit},
 			{title: "Mise", desc: "Configurar o Mise e instalar as ferramentas", goTo: screenMise},
+			{title: "Docker", desc: "Instalar Docker e ferramentas de contêineres", goTo: screenDocker},
+			{title: screenTitles[screenMiseLogins], desc: "Autenticar nas ferramentas instaladas pelo Mise", goTo: screenMiseLogins},
+			{title: "Instalar Rust", desc: "Configurar a toolchain estável com Rustup", action: "install-rust"},
+			{title: "Instalar Android CLI", desc: "Instalar o comando android do Google", action: "install-android-cli"},
 		}
-		if device.sshKeyName() != "" {
-			items = append(items, menuItem{title: "Docker", desc: "Instalar pacotes, ativar o serviço e autenticar", goTo: screenDocker})
-		} else if device.prefix == "homeprod" {
-			items = append(items, menuItem{title: "Docker", desc: "Preparar Docker e Compose sem abrir portas", goTo: screenDocker})
-		}
-		return append(items,
-			menuItem{title: screenTitles[screenMiseLogins], desc: "Autenticar nas ferramentas instaladas pelo Mise", goTo: screenMiseLogins},
-			menuItem{title: "Instalar Rust", desc: "Configurar a toolchain estável com Rustup", action: "install-rust"},
-			menuItem{title: "Instalar Android CLI", desc: "Instalar o comando android do Google", action: "install-android-cli"},
-		)
 	case screenAIAgents:
 		return []menuItem{
 			{title: "Pi Agent", desc: "Configurar o Pi e seus pacotes", goTo: screenPiAgent},
@@ -305,7 +290,7 @@ func screenItems(page screen, device profile) []menuItem {
 	case screenMiseLogins:
 		items := make([]menuItem, 0, len(miseLogins))
 		for _, login := range miseLogins {
-			items = append(items, menuItem{title: login.title, desc: login.forProfile(device).commandLine(), goTo: login.page})
+			items = append(items, menuItem{title: login.title, desc: login.commandLine(), goTo: login.page})
 		}
 		return items
 	case screenGit:
@@ -314,7 +299,7 @@ func screenItems(page screen, device profile) []menuItem {
 		return []menuItem{{title: "Configurar Mise e instalar ferramentas", desc: "Aplicar o mise.toml e executar mise install", action: "setup-mise"}}
 	case screenSecurity:
 		return []menuItem{
-			{title: "SSH", desc: sshDesc, goTo: screenSSH},
+			{title: "SSH", desc: "Configurar SSH e gerenciar chaves autorizadas", goTo: screenSSH},
 			{title: "Firewall", desc: firewallDesc, goTo: screenFirewall},
 			{title: "Proton Pass", desc: "Instalar a CLI e iniciar o login", goTo: screenProtonPass},
 		}
@@ -323,7 +308,7 @@ func screenItems(page screen, device profile) []menuItem {
 	case screenSSH:
 		return []menuItem{
 			{title: "Configurar SSH", desc: "Configurar o acesso por chave pública", action: "configure"},
-			{title: "Criar chave SSH", desc: keyDesc, action: "generate"},
+			{title: "Criar chave SSH", desc: "Gerar um par de chaves Ed25519", action: "generate"},
 			{title: "Chaves autorizadas", desc: "Adicionar, visualizar e remover chaves públicas", goTo: screenSSHKeys},
 		}
 	case screenSSHKeys:
@@ -342,9 +327,9 @@ func screenItems(page screen, device profile) []menuItem {
 		return nil
 	}
 	if login, ok := miseLoginForScreen(page); ok {
-		return []menuItem{{title: "Fazer login", desc: login.forProfile(device).commandLine(), action: "mise-login-" + login.argv[0]}}
+		return []menuItem{{title: "Fazer login", desc: login.commandLine(), action: "mise-login-" + login.argv[0]}}
 	}
-	items := []menuItem{
+	return []menuItem{
 		{title: "Sistema Operacional", desc: "Configurar o sistema e a aparência", goTo: screenSystem},
 		{title: "Segurança", desc: "Configurar SSH, firewall e Proton Pass", goTo: screenSecurity},
 		{title: "Navegador Web", desc: "Instalar e definir o Firefox como navegador padrão", goTo: screenWebBrowser},
@@ -352,11 +337,9 @@ func screenItems(page screen, device profile) []menuItem {
 		{title: "CasaOS", desc: "Instalar o CasaOS no Ubuntu", goTo: screenCasaOS},
 		{title: "Agentes de IA", desc: "Configurar agentes e ferramentas de IA", goTo: screenAIAgents},
 		{title: screenTitles[screenPrograms], desc: "Instalar programas e remover aplicativos pré-instalados", goTo: screenPrograms},
+		{title: screenTitles[screenVPSSetup], desc: "Instalar pacotes básicos e preparar o usuário administrador", goTo: screenVPSSetup},
+		{title: "Sair", desc: "Até a próxima!", quit: true},
 	}
-	if device.prefix == "homeprod" {
-		items = append(items, menuItem{title: screenTitles[screenVPSSetup], desc: "Instalar pacotes básicos e preparar o usuário administrador", goTo: screenVPSSetup})
-	}
-	return append(items, menuItem{title: "Sair", desc: "Até a próxima!", quit: true})
 }
 
 func (m model) loadStatus() tea.Cmd {
@@ -372,14 +355,12 @@ func (m model) refresh() (model, tea.Cmd) {
 		request := m.statusRequest
 		return m, func() tea.Msg { return dependencyResult{request, check()} }
 	}
-	if m.screen == screenDocker && m.profile.isHomeProdArch(m.osID) {
-		return m, nil
-	}
 	if m.screen == screenDocker {
+		headless := m.profile.isHomeProdArch(m.osID)
 		m.docker = dockerStatus{}
 		m.statusRequest++
 		request := m.statusRequest
-		return m, func() tea.Msg { return dockerStatusResult{request, readDockerStatus()} }
+		return m, func() tea.Msg { return dockerStatusResult{request, readDockerStatus(headless)} }
 	}
 	if m.profile.sshKeyName() != "" || m.profile.isServer() {
 		m.statusRequest++

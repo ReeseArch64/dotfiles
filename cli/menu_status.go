@@ -62,13 +62,23 @@ type dockerStatus struct {
 	missing                                   []string
 }
 
-func readDockerStatus() dockerStatus {
+func dockerStatusPackages(headless bool) []string {
+	if headless {
+		return homeProdDockerPackages
+	}
+	return dockerTools
+}
+
+func readDockerStatus(headless bool) dockerStatus {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	commands := sshCommandsWithContext(ctx)
-	_, browserErr := exec.LookPath("firefox")
-	s := dockerStatus{loaded: true, firefox: browserErr == nil}
-	for _, name := range dockerTools {
+	s := dockerStatus{loaded: true}
+	if !headless {
+		_, err := exec.LookPath("firefox")
+		s.firefox = err == nil
+	}
+	for _, name := range dockerStatusPackages(headless) {
 		if _, err := commands.capture("", "pacman", "-Q", name); err != nil {
 			s.missing = append(s.missing, name)
 		}
@@ -84,12 +94,13 @@ func readDockerStatus() dockerStatus {
 	return s
 }
 
-func (s dockerStatus) rows() []cardRow {
+func (s dockerStatus) rows(headless bool) []cardRow {
 	if !s.loaded {
 		return []cardRow{{colDim, "Estado", "carregando…"}}
 	}
-	rows := make([]cardRow, 0, len(dockerTools)+3)
-	for _, name := range dockerTools {
+	packages := dockerStatusPackages(headless)
+	rows := make([]cardRow, 0, len(packages)+3)
+	for _, name := range packages {
 		color, state := colOK, " instalado"
 		if slices.Contains(s.missing, name) {
 			color, state = colErr, " ausente"

@@ -23,20 +23,24 @@ func TestDockerMenu(t *testing.T) {
 		}
 		m.screen = screenProgramming
 		if hostname == "homeprod" {
-			next, _ := m.handleKey("3")
+			next, refresh := m.handleKey("3")
 			docker := next.(model)
 			items := docker.items()
-			if docker.screen != screenDocker || len(items) != 1 || items[0].disabled ||
+			if docker.screen != screenDocker || refresh == nil || len(items) != 2 || items[0].disabled || !items[1].disabled ||
 				!slices.Equal(actionArgs(docker.profile.menuAction(items[0].action)), []string{"--homeprod", "setup-docker"}) {
 				t.Fatalf("menu Docker da VPS: %v", items)
+			}
+			docker.docker = dockerStatus{loaded: true, missing: []string{"docker-compose"}}
+			view := docker.View()
+			if !strings.Contains(view, "docker-compose ausente") || strings.Contains(view, "docker-machine") {
+				t.Fatalf("status Docker da VPS inválido: %s", view)
 			}
 			continue
 		}
 		if m.profile.sshKeyName() == "" {
-			for _, item := range m.items() {
-				if item.goTo == screenDocker {
-					t.Fatalf("Docker aparece no menu de programação de %s", hostname)
-				}
+			item := m.items()[2]
+			if item.goTo != screenDocker || !item.disabled {
+				t.Fatalf("Docker deveria aparecer bloqueado no menu de programação de %s", hostname)
 			}
 			continue
 		}

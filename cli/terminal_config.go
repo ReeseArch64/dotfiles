@@ -74,9 +74,11 @@ func dotfilesAsset(home string, parts ...string) string {
 	return filepath.Join(home, ".dotfiles", asset)
 }
 
+var archFastfetchPackages = []string{"fastfetch", "chafa"}
+
 func terminalConfigPackages(app string, commands sshCommands) []string {
 	if app == "fastfetch" {
-		return []string{"fastfetch", "chafa"}
+		return slices.Clone(archFastfetchPackages)
 	}
 	packages := []string{"fish", "eza", "bat", "util-linux", "man-db"}
 	for _, name := range []string{"cachyos-fish-config", "cachyos-rate-mirrors"} {
