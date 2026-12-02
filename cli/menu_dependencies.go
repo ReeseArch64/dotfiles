@@ -67,6 +67,16 @@ func dependencyCheck(page screen) func() string {
 }
 
 func (m model) dependencyBlock(item menuItem) string {
+	if item.action == "enable-docker" && m.profile.isHomeProdArch(m.osID) {
+		if !m.docker.loaded {
+			return "Verificando requisitos…"
+		}
+		for _, name := range m.docker.missing {
+			if name == "docker" {
+				return "Prepare o Docker em Configurar Docker"
+			}
+		}
+	}
 	workstation := m.profile.sshKeyName() != ""
 	_, login := miseLoginForScreen(m.screen)
 	if !workstation && !(m.profile.isHomeProdArch(m.osID) && login) {

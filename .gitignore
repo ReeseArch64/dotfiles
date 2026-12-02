@@ -1,5 +1,7 @@
 bin/
 /.cloudflare/
+/arch/homeprod/uptime-kuma/.env
+/arch/homeprod/uptime-kuma/secrets/
 /dotfiles
 *.asc
 zen-backup.tar

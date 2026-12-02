@@ -149,7 +149,11 @@ func runPrivilegedDocker(device profile) error {
 		return saveBackupAsUser(context.Background(), account, data, "--docker-backup")
 	}
 	if homeprod {
-		return applyHomeProdDocker("/etc/docker", systemSSHCommands(), os.Stdout, save)
+		commands := systemSSHCommands()
+		if err := applyHomeProdDocker("/etc/docker", commands, os.Stdout, save); err != nil {
+			return err
+		}
+		return enableHomeProdDocker("/etc/docker/daemon.json", account.Username, commands, os.Stdout)
 	}
 	return applyDockerDaemon("/etc/docker", systemSSHCommands(), os.Stdout, save)
 }

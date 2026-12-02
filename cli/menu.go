@@ -176,7 +176,7 @@ func (m model) menuItemAvailable(item menuItem) bool {
 	switch {
 	case item.quit:
 		return true
-	case item.goTo == screenVPSSetup || item.action == "homeprod-packages" || item.action == "homeprod-user":
+	case item.goTo == screenVPSSetup || item.action == "homeprod-packages" || item.action == "homeprod-user" || item.action == "enable-docker":
 		return m.profile.isHomeProdArch(m.osID)
 	case item.goTo == screenCasaOS || item.action == "homelab-casaos":
 		return homelab
@@ -265,6 +265,7 @@ func screenItems(page screen) []menuItem {
 		return []menuItem{
 			{title: "Configurar Docker", desc: "Instalar Docker e aplicar a configuração do ambiente", action: "setup-docker"},
 			{title: "Ambiente Sandbox", desc: "Criar um Distrobox Arch Linux com Docker", action: "setup-distrobox"},
+			{title: "Iniciar e habilitar Docker", desc: "Ativar o serviço no boot e restaurar acesso ao grupo docker", action: "enable-docker"},
 		}
 	case screenFish:
 		return []menuItem{{title: "Configurar Fish", desc: "Instalar as dependências e aplicar o config.fish", action: "setup-fish"}}

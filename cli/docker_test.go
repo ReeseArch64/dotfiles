@@ -26,11 +26,20 @@ func TestDockerMenu(t *testing.T) {
 			next, refresh := m.handleKey("3")
 			docker := next.(model)
 			items := docker.items()
-			if docker.screen != screenDocker || refresh == nil || len(items) != 2 || items[0].disabled || !items[1].disabled ||
+			if docker.screen != screenDocker || refresh == nil || len(items) != 3 || items[0].disabled || !items[1].disabled || !items[2].disabled ||
 				!slices.Equal(actionArgs(docker.profile.menuAction(items[0].action)), []string{"--homeprod", "setup-docker"}) {
 				t.Fatalf("menu Docker da VPS: %v", items)
 			}
-			docker.docker = dockerStatus{loaded: true, missing: []string{"docker-compose"}}
+			docker.docker = dockerStatus{loaded: true, missing: []string{"docker"}}
+			if !docker.items()[2].disabled {
+				t.Fatal("não pode habilitar o serviço sem o pacote docker")
+			}
+			docker.docker.missing = []string{"docker-compose"}
+			item := docker.items()[2]
+			args := actionArgs(docker.profile.menuAction(item.action))
+			if item.disabled || !slices.Equal(args, []string{"--homeprod", "enable-docker"}) || consoleActionForArgs(args) == nil {
+				t.Fatalf("ação de ativação do Docker: %v, %v", item, args)
+			}
 			view := docker.View()
 			if !strings.Contains(view, "docker-compose ausente") || strings.Contains(view, "docker-machine") {
 				t.Fatalf("status Docker da VPS inválido: %s", view)
@@ -50,8 +59,8 @@ func TestDockerMenu(t *testing.T) {
 			t.Fatal("atalho não abriu o menu Docker")
 		}
 		docker.docker = dockerStatus{loaded: true, missing: []string{"docker-machine"}}
-		if items := docker.items(); !items[0].disabled || items[1].disabled {
-			t.Fatal("Firefox deve bloquear somente a configuração do Docker")
+		if items := docker.items(); !items[0].disabled || items[1].disabled || !items[2].disabled {
+			t.Fatal("Firefox deve bloquear a configuração; a ativação separada deve ser exclusiva da VPS")
 		}
 		docker.docker.firefox = true
 		view := docker.View()

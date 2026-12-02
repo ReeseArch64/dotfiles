@@ -56,6 +56,8 @@ func runHomeProdTools(c *sshConsole, action string) error {
 		return configureHomeProdTerminal(c, account.Username, action == "setup-fish")
 	case "setup-docker":
 		return configureHomeProdDocker(c)
+	case "enable-docker":
+		return confirmHomeProdDockerStart(c)
 	default:
 		return errors.New("ferramenta do HomeProd inválida")
 	}

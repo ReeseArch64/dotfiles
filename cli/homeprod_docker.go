@@ -15,8 +15,9 @@ var homeProdDockerPackages = []string{"docker", "docker-compose", "docker-buildx
 
 func configureHomeProdDocker(c *sshConsole) error {
 	fmt.Fprintln(c.output, "Pacotes:", strings.Join(homeProdDockerPackages, ", "))
-	fmt.Fprintln(c.output, "Usar 127.0.0.1 como endereço padrão de publicação. A ação não inicia nem habilita o Docker e não altera o firewall.")
-	if err := c.confirm("Preparar Docker e Compose sem iniciar serviços nem publicar portas?"); err != nil {
+	fmt.Fprintln(c.output, "Usar 127.0.0.1 como endereço padrão de publicação.")
+	showHomeProdDockerStartPlan(c.output)
+	if err := c.confirm("Configurar o Docker, ativar o serviço e conceder acesso ao usuário atual?"); err != nil {
 		return err
 	}
 	if err := c.ensurePackages(homeProdDockerPackages...); err != nil {
@@ -30,6 +31,77 @@ func configureHomeProdDocker(c *sshConsole) error {
 		return err
 	}
 	return c.commands.interactive("sudo", "--", executable, "--apply-docker")
+}
+
+func showHomeProdDockerStartPlan(output io.Writer) {
+	fmt.Fprintln(output, "Ativar docker.service agora e no boot. Contêineres existentes com política de reinício podem voltar a rodar e a publicar suas portas.")
+	fmt.Fprintln(output, "Adicionar o usuário atual ao grupo docker para usar Docker e LazyDocker sem sudo. O grupo concede acesso equivalente a root.")
+}
+
+func confirmHomeProdDockerStart(c *sshConsole) error {
+	showHomeProdDockerStartPlan(c.output)
+	if err := c.confirm("Ativar docker.service e conceder acesso ao usuário atual?"); err != nil {
+		return err
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return c.commands.interactive("sudo", "--", executable, "--homeprod", "apply-enable-docker")
+}
+
+func homeProdDockerHasLoopback(data []byte) bool {
+	var config struct {
+		IP       string                       `json:"ip"`
+		Networks map[string]map[string]string `json:"default-network-opts"`
+	}
+	return json.Unmarshal(data, &config) == nil && config.IP == "127.0.0.1" && config.Networks["bridge"][homeProdDockerBinding] == "127.0.0.1"
+}
+
+func enableHomeProdDocker(path, username string, commands sshCommands, output io.Writer) error {
+	if err := sshRegular(path, false); err != nil {
+		return fmt.Errorf("prepare o Docker em Configurar Docker antes de iniciar: %w", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if _, err := homeProdDockerConfig(data); err != nil {
+		return fmt.Errorf("revisar daemon.json antes de iniciar: %w", err)
+	}
+	if !homeProdDockerHasLoopback(data) {
+		return errors.New("daemon.json não tem a publicação padrão em 127.0.0.1; revise Configurar Docker antes de iniciar")
+	}
+	for _, unit := range []string{dockerService, "docker.socket"} {
+		status, err := commands.capture("", "systemctl", "show", "--property=FragmentPath,DropInPaths", "--", unit)
+		if err != nil {
+			return err
+		}
+		var fragment string
+		for line := range strings.SplitSeq(status, "\n") {
+			if value, ok := strings.CutPrefix(line, "FragmentPath="); ok {
+				fragment = value
+			}
+			if value, ok := strings.CutPrefix(line, "DropInPaths="); ok && value != "" {
+				return fmt.Errorf("%s tem configurações adicionais; revise o serviço antes de iniciar manualmente", unit)
+			}
+		}
+		if fragment != filepath.Join("/usr/lib/systemd/system", unit) {
+			return fmt.Errorf("unidade %s diferente da fornecida pelo Arch; revise antes de iniciar manualmente", unit)
+		}
+	}
+	if _, err := commands.capture("", "dockerd", "--validate", "--config-file", path); err != nil {
+		return fmt.Errorf("validar daemon.json: %w", err)
+	}
+	if err := commands.interactive("systemctl", "enable", "--now", dockerService); err != nil {
+		return fmt.Errorf("ativar docker.service: %w", err)
+	}
+	fmt.Fprintln(output, "docker.service iniciado e habilitado no boot.")
+	if err := commands.interactive("usermod", "-aG", "docker", "--", username); err != nil {
+		return fmt.Errorf("o serviço já foi ativado, mas não foi possível adicionar %s ao grupo docker: %w", username, err)
+	}
+	fmt.Fprintf(output, "%s está no grupo docker. Abra uma nova sessão SSH para usar Docker e LazyDocker sem sudo.\n", username)
+	return nil
 }
 
 func checkHomeProdDockerStopped(commands sshCommands) error {
@@ -52,8 +124,9 @@ func checkHomeProdDockerStopped(commands sshCommands) error {
 	return nil
 }
 
+const homeProdDockerBinding = "com.docker.network.bridge.host_binding_ipv4"
+
 func homeProdDockerConfig(previous []byte) ([]byte, error) {
-	const binding = "com.docker.network.bridge.host_binding_ipv4"
 	readObject := func(data json.RawMessage) (map[string]json.RawMessage, error) {
 		object := make(map[string]json.RawMessage)
 		if len(data) == 0 {
@@ -91,7 +164,7 @@ func homeProdDockerConfig(previous []byte) ([]byte, error) {
 		return nil, err
 	}
 	local := json.RawMessage(`"127.0.0.1"`)
-	config["ip"], bridge[binding] = local, local
+	config["ip"], bridge[homeProdDockerBinding] = local, local
 	networks["bridge"], err = json.Marshal(bridge)
 	if err != nil {
 		return nil, err
@@ -105,14 +178,11 @@ func homeProdDockerConfig(previous []byte) ([]byte, error) {
 }
 
 func applyHomeProdDocker(directory string, commands sshCommands, output io.Writer, save func([]byte) (string, error)) error {
-	if err := checkHomeProdDockerStopped(commands); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(directory, 0755); err != nil {
-		return err
-	}
 	info, err := os.Lstat(directory)
-	if err != nil || !info.IsDir() {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err == nil && !info.IsDir() {
 		return fmt.Errorf("%s precisa ser um diretório real", directory)
 	}
 	target := filepath.Join(directory, "daemon.json")
@@ -130,6 +200,16 @@ func applyHomeProdDocker(directory string, commands sshCommands, output io.Write
 	if err != nil {
 		return fmt.Errorf("ler daemon.json: %w", err)
 	}
+	if homeProdDockerHasLoopback(previous) {
+		fmt.Fprintln(output, "daemon.json já está preparado; nenhuma configuração foi sobrescrita.")
+		return nil
+	}
+	if err := checkHomeProdDockerStopped(commands); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(directory, 0755); err != nil {
+		return err
+	}
 	work, err := os.MkdirTemp(directory, ".dotfiles-docker-*")
 	if err != nil {
 		return err
@@ -142,18 +222,16 @@ func applyHomeProdDocker(directory string, commands sshCommands, output io.Write
 	if _, err := commands.capture("", "dockerd", "--validate", "--config-file", candidate); err != nil {
 		return fmt.Errorf("validar daemon.json sem iniciar o Docker: %w", err)
 	}
-	if !bytes.Equal(previous, config) {
-		if previous != nil {
-			path, err := save(previous)
-			if err != nil {
-				return err
-			}
-			fmt.Fprintln(output, "Backup da configuração anterior:", path)
-		}
-		if err := os.Rename(candidate, target); err != nil {
+	if previous != nil {
+		path, err := save(previous)
+		if err != nil {
 			return err
 		}
+		fmt.Fprintln(output, "Backup da configuração anterior:", path)
 	}
-	fmt.Fprintln(output, "Docker preparado. O daemon e o socket não foram iniciados nem habilitados, e nenhuma regra de firewall mudou.")
+	if err := os.Rename(candidate, target); err != nil {
+		return err
+	}
+	fmt.Fprintln(output, "daemon.json atualizado com publicação padrão em 127.0.0.1.")
 	return nil
 }

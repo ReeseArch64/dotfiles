@@ -146,7 +146,7 @@ func TestHomeProdIdentityDoesNotChangeAuthorizedKeys(t *testing.T) {
 	sdkTestContent(t, authorized, "# entrada preservada\n")
 }
 
-func TestHomeProdDockerNeverStartsOrPublishes(t *testing.T) {
+func TestApplyHomeProdDockerDoesNotRewriteAnUnsafeRunningDaemon(t *testing.T) {
 	for _, scenario := range []string{"ok", "ativo", "habilitado", "validação falhou"} {
 		t.Run(scenario, func(t *testing.T) {
 			const original = `{"log-level":"warn","default-network-opts":{"bridge":{"com.docker.network.driver.mtu":"1400"}}}`
@@ -199,6 +199,10 @@ func TestHomeProdDockerNeverStartsOrPublishes(t *testing.T) {
 				!strings.Contains(string(data), `"com.docker.network.bridge.host_binding_ipv4": "127.0.0.1"`) ||
 				!strings.Contains(string(data), `"com.docker.network.driver.mtu": "1400"`) {
 				t.Fatalf("configuração inesperada: %s, %v", data, err)
+			}
+			commands.capture = func(_ string, args ...string) (string, error) {
+				t.Fatalf("não deve consultar ou alterar o serviço ao reaplicar arquivo idêntico: %v", args)
+				return "", nil
 			}
 			if err := applyHomeProdDocker(dir, commands, io.Discard, save); err != nil || backups != 1 {
 				t.Fatalf("reaplicação não idempotente: %v, backups=%d", err, backups)
