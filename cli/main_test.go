@@ -255,7 +255,7 @@ func TestMenuStructureAndAvailability(t *testing.T) {
 					}
 					items[i].disabled = false
 				}
-				if !slices.Equal(items, screenItems(page)) {
+				if !slices.Equal(items, screenItems(page, menu.profile)) {
 					t.Fatalf("estrutura diferente em %s: %v", screenTitles[page], items)
 				}
 				switch page {

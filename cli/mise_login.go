@@ -1,12 +1,15 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"slices"
 	"strings"
+
+	"github.com/charmbracelet/x/term"
 )
 
 type miseLogin struct {
@@ -79,10 +82,16 @@ func (login miseLogin) forProfile(device profile) miseLogin {
 		flags = []string{"--device"}
 	case screenLoginHeroku:
 		flags = []string{"--interactive"}
+	case screenLoginLinear:
+		flags = []string{"--plaintext"}
 	case screenLoginFirebase:
 		flags = []string{"--no-localhost"}
 	case screenLoginWrangler:
 		flags = []string{"--device"}
+	case screenLoginNeon:
+		login.argv = []string{"neon", "profile", "create", "DEFAULT", "--api-key", "-"}
+	case screenLoginExpo:
+		flags = []string{"--no-browser"}
 	case screenLoginCodex:
 		flags = []string{"--device-auth"}
 	}
@@ -104,7 +113,7 @@ func runMiseLogin(device profile, name string, console sshConsole) error {
 			return err
 		}
 		console.home = home
-		if homeprod {
+		if homeprod && login.page != screenLoginNeon && login.page != screenLoginExpo && login.page != screenLoginFirebase && login.page != screenLoginLinear {
 			fmt.Fprintln(console.output, "Se o login mostrar um link ou código, abra-o no navegador do seu computador. Alguns serviços exigem token ou autorização adicional para ambientes sem navegador.")
 		}
 		return login.forProfile(device).run(&console)
@@ -128,10 +137,63 @@ func (login miseLogin) run(console *sshConsole) error {
 		fmt.Fprintln(console.output, "Use /auth para escolher a autenticação e /quit para voltar ao menu.")
 	}
 	args = append(args, login.argv[1:]...)
+	switch {
+	case login.page == screenLoginNeon && slices.Contains(login.argv, "--api-key"):
+		return saveNeonAPIKey(console, args, console.readNeonAPIKey)
+	case login.page == screenLoginFirebase && slices.Contains(login.argv, "--no-localhost"):
+		fmt.Fprintln(console.output, "Firebase: abra a URL no navegador do seu computador e conclua o login na VPS. Cole o código se o Firebase pedir; se ele exibir um comando de conclusão, execute-o na VPS.")
+	case login.page == screenLoginLinear && slices.Contains(login.argv, "--plaintext"):
+		if err := console.confirm("O Linear pode mover também chaves existentes para o arquivo privado de credenciais, sem criptografia. Continuar?"); err != nil {
+			return err
+		}
+	}
 	if err := console.commands.interactive(args...); err != nil {
 		return fmt.Errorf("login de %s: %w", login.title, err)
 	}
 	return nil
+}
+
+func saveNeonAPIKey(console *sshConsole, args []string, readKey func() ([]byte, error)) error {
+	fmt.Fprintln(console.output, "Crie uma API key em https://console.neon.tech/app/settings/api-keys no seu computador. A chave será salva pelo Neon CLI no perfil DEFAULT da VPS.")
+	if err := console.confirm("Configurar ou substituir o perfil DEFAULT do Neon nesta máquina?"); err != nil {
+		return err
+	}
+	secret, err := readKey()
+	defer clear(secret)
+	if err != nil {
+		return fmt.Errorf("ler API key do Neon: %w", err)
+	}
+	key := bytes.TrimSpace(secret)
+	if len(key) == 0 {
+		return errors.New("API key do Neon vazia")
+	}
+	// Do not forward CLI output: it may contain credentials on error.
+	if _, err := console.commands.capture(string(key)+"\n", args...); err != nil {
+		return errors.New("Neon CLI não salvou a chave: confirme a validade da API key, a conexão com o Neon e se a CLI está atualizada")
+	}
+	fmt.Fprintln(console.output, "API key configurada no perfil DEFAULT do Neon.")
+	return nil
+}
+
+func (c *sshConsole) readNeonAPIKey() ([]byte, error) {
+	var secret []byte
+	read := func() error {
+		tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+		if err != nil {
+			return errors.New("abra uma sessão SSH interativa para informar a chave")
+		}
+		defer tty.Close()
+		fmt.Fprint(tty, "API key do Neon (entrada oculta): ")
+		secret, err = term.ReadPassword(tty.Fd())
+		fmt.Fprintln(tty)
+		return err
+	}
+	if c.withTerminal != nil {
+		err := c.withTerminal(read)
+		return secret, err
+	}
+	err := read()
+	return secret, err
 }
 
 func (login miseLogin) command(console *sshConsole, lookup func(string) (string, error)) ([]string, error) {

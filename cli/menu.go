@@ -155,7 +155,7 @@ type menuItem struct {
 }
 
 func (m model) items() []menuItem {
-	items := screenItems(m.screen)
+	items := screenItems(m.screen, m.profile)
 	for i := range items {
 		items[i].disabled = !m.menuItemAvailable(items[i])
 		if reason := m.dependencyBlock(items[i]); reason != "" {
@@ -206,7 +206,7 @@ func (m model) menuItemAvailable(item menuItem) bool {
 	}
 }
 
-func screenItems(page screen) []menuItem {
+func screenItems(page screen, device profile) []menuItem {
 	const firewallDesc = "Ativar o UFW e aplicar a política de rede"
 	switch page {
 	case screenVPSSetup:
@@ -306,7 +306,7 @@ func screenItems(page screen) []menuItem {
 	case screenMiseLogins:
 		items := make([]menuItem, 0, len(miseLogins))
 		for _, login := range miseLogins {
-			items = append(items, menuItem{title: login.title, desc: login.commandLine(), goTo: login.page})
+			items = append(items, menuItem{title: login.title, desc: login.forProfile(device).commandLine(), goTo: login.page})
 		}
 		return items
 	case screenGit:
@@ -343,7 +343,7 @@ func screenItems(page screen) []menuItem {
 		return nil
 	}
 	if login, ok := miseLoginForScreen(page); ok {
-		return []menuItem{{title: "Fazer login", desc: login.commandLine(), action: "mise-login-" + login.argv[0]}}
+		return []menuItem{{title: "Fazer login", desc: login.forProfile(device).commandLine(), action: "mise-login-" + login.argv[0]}}
 	}
 	return []menuItem{
 		{title: "Sistema Operacional", desc: "Configurar o sistema e a aparência", goTo: screenSystem},

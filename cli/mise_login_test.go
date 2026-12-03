@@ -67,13 +67,116 @@ func TestHomeProdMiseLoginUsesRemoteFlags(t *testing.T) {
 		screenLoginAWS: "--remote", screenLoginGCloud: "--no-launch-browser", screenLoginAzure: "--use-device-code",
 		screenLoginRailway: "--browserless", screenLoginGitHub: "--skip-ssh-key", screenLoginGitLab: "--device",
 		screenLoginHeroku: "--interactive", screenLoginFirebase: "--no-localhost", screenLoginWrangler: "--device",
-		screenLoginCodex: "--device-auth",
+		screenLoginCodex: "--device-auth", screenLoginExpo: "--no-browser", screenLoginLinear: "--plaintext",
 	} {
 		login, _ := miseLoginForScreen(page)
 		if slices.Contains(login.argv, flag) || !slices.Equal(login.forProfile(p).argv, append(slices.Clone(login.argv), flag)) ||
 			!slices.Equal(login.forProfile(identifyProfile("desktop")).argv, login.argv) {
 			t.Fatalf("opção remota de %s: %v", login.title, login.forProfile(p).argv)
 		}
+	}
+	neon, _ := miseLoginForScreen(screenLoginNeon)
+	if got := neon.forProfile(p).argv; !slices.Equal(got, []string{"neon", "profile", "create", "DEFAULT", "--api-key", "-"}) {
+		t.Fatalf("login remoto do Neon: %v", got)
+	}
+	if got := neon.forProfile(identifyProfile("desktop")).argv; !slices.Equal(got, []string{"neon", "auth"}) {
+		t.Fatalf("login local do Neon: %v", got)
+	}
+}
+
+func TestHomeProdRunsHeadlessLoginCommands(t *testing.T) {
+	for _, tt := range []struct {
+		page screen
+		name string
+		flag string
+	}{
+		{screenLoginExpo, "eas", "--no-browser"},
+		{screenLoginFirebase, "firebase", "--no-localhost"},
+		{screenLoginLinear, "linear", "--plaintext"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			bin := t.TempDir()
+			t.Setenv("PATH", bin)
+			executable := filepath.Join(bin, tt.name)
+			if err := os.WriteFile(executable, []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			login, _ := miseLoginForScreen(tt.page)
+			var output bytes.Buffer
+			var invoked []string
+			var confirmed bool
+			console := sshConsole{home: t.TempDir(), output: &output,
+				ask: func(kind promptKind, label string) (string, error) {
+					confirmed = kind == promptConfirm && strings.Contains(label, "sem criptografia")
+					return "", nil
+				},
+				commands: sshCommands{
+					capture:     func(string, ...string) (string, error) { return "", errors.New("não instalado no Mise") },
+					interactive: func(args ...string) error { invoked = args; return nil },
+				},
+			}
+			if err := login.forProfile(identifyProfile("homeprod")).run(&console); err != nil {
+				t.Fatal(err)
+			}
+			want := []string{executable, "login", tt.flag}
+			if tt.page == screenLoginLinear {
+				want = slices.Insert(want, 1, "auth")
+				if !confirmed {
+					t.Fatal("login do Linear não pediu confirmação para salvar sem criptografia")
+				}
+			}
+			if !slices.Equal(invoked, want) {
+				t.Fatalf("comando executado: %v", invoked)
+			}
+			if tt.page == screenLoginFirebase && !strings.Contains(output.String(), "Cole o código") {
+				t.Fatalf("instruções do Firebase ausentes: %q", output.String())
+			}
+		})
+	}
+}
+
+func TestNeonAPIKeyUsesStdinAndHidesCredential(t *testing.T) {
+	const fixture = "fixture-neon-api-key"
+	for _, tt := range []struct {
+		name            string
+		confirm, cliErr error
+	}{
+		{name: "sucesso"},
+		{name: "chave rejeitada", cliErr: errors.New("rejeitada: " + fixture)},
+		{name: "cancelado", confirm: errActionCanceled},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			secret := []byte(fixture)
+			var output bytes.Buffer
+			var sent bool
+			console := sshConsole{output: &output,
+				ask: func(promptKind, string) (string, error) { return "", tt.confirm },
+				commands: sshCommands{capture: func(input string, args ...string) (string, error) {
+					sent = true
+					if input != fixture+"\n" || !slices.Equal(args, []string{"neon", "profile", "create", "DEFAULT", "--api-key", "-"}) {
+						t.Fatal("a chave não foi passada exclusivamente via stdin")
+					}
+					return fixture, tt.cliErr
+				}},
+			}
+			login, _ := miseLoginForScreen(screenLoginNeon)
+			args := login.forProfile(identifyProfile("homeprod")).argv
+			err := saveNeonAPIKey(&console, args, func() ([]byte, error) {
+				if tt.confirm != nil {
+					t.Fatal("pediu a chave após cancelamento")
+				}
+				return secret, nil
+			})
+			if (err != nil) != (tt.confirm != nil || tt.cliErr != nil) || sent != (tt.confirm == nil) {
+				t.Fatalf("resultado inesperado: erro %v; enviou %v", err, sent)
+			}
+			if strings.Contains(output.String(), fixture) || err != nil && strings.Contains(err.Error(), fixture) {
+				t.Fatal("chave exposta na saída ou no erro")
+			}
+			if sent && !bytes.Equal(secret, make([]byte, len(secret))) {
+				t.Fatal("buffer da chave não limpo")
+			}
+		})
 	}
 }
 
