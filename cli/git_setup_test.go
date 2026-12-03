@@ -80,7 +80,7 @@ func TestConfigureGitUsesLocalSigningKey(t *testing.T) {
 	}
 }
 
-func TestHomeProdGitPreservesIdentityAndSSHSigner(t *testing.T) {
+func TestHomeProdGitSetsPersonalEmailAndPreservesSSHSigner(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git necessário")
 	}
@@ -113,7 +113,7 @@ func TestHomeProdGitPreservesIdentityAndSSHSigner(t *testing.T) {
 		t.Fatal(err)
 	}
 	for key, want := range map[string]string{
-		"user.name": "Nome da VPS", "user.email": "vps@example.com", "user.signingkey": "~/.ssh/id_homeprod.pub",
+		"user.name": "Nome da VPS", "user.email": "dev@reesearch64.com", "user.signingkey": "~/.ssh/id_homeprod.pub",
 		"gpg.format": "ssh", "gpg.ssh.program": "/usr/bin/ssh-keygen",
 	} {
 		got, err := capture("", "git", "config", "--global", "--get", key)

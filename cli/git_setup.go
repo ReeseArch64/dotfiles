@@ -83,10 +83,7 @@ func configureGit(console sshConsole, config, assets, hostname string, homeprod 
 	if err != nil {
 		return err
 	}
-	email, err := readConfig(template, "user.email")
-	if err != nil {
-		return err
-	}
+	email := personalEmail
 	global := func(key string) string {
 		value, _ := capture("", "git", "config", "--global", "--includes", "--get", key)
 		return strings.TrimSpace(value)
@@ -94,9 +91,6 @@ func configureGit(console sshConsole, config, assets, hostname string, homeprod 
 	if homeprod {
 		if local := global("user.name"); local != "" {
 			name = local
-		}
-		if local := global("user.email"); local != "" {
-			email = local
 		}
 		for _, i := range []int{0, 3} {
 			if err := sshRegular(files[i].path, true); err != nil {
@@ -138,12 +132,12 @@ func configureGit(console sshConsole, config, assets, hostname string, homeprod 
 		return err
 	}
 	type setting struct{ key, value string }
-	var settings []setting
+	settings := []setting{{"user.email", email}}
 	if signingKey != "" {
 		settings = append(settings, setting{"user.signingkey", signingKey})
 	}
 	if homeprod {
-		settings = append(settings, setting{"user.name", name}, setting{"user.email", email})
+		settings = append(settings, setting{"user.name", name})
 		if preserveSigner && format != "" {
 			settings = append(settings, setting{"gpg.format", format})
 		} else if !preserveSigner {

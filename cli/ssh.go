@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 )
 
+const personalEmail = "dev@reesearch64.com"
+
 type sshKeyResult struct {
 	keyName string
 	err     error
@@ -42,7 +44,7 @@ func prepareSSHKey(home, keyName string) (sshKeyFiles, error) {
 
 func (f sshKeyFiles) command() *exec.Cmd {
 	path := filepath.Join(f.tempDir, filepath.Base(f.destination))
-	return exec.Command("ssh-keygen", "-t", "ed25519", "-f", path)
+	return exec.Command("ssh-keygen", "-t", "ed25519", "-C", personalEmail, "-f", path)
 }
 
 func (f sshKeyFiles) finish(commandErr error) sshKeyResult {
