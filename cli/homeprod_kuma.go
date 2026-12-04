@@ -68,6 +68,9 @@ func configureHomeProdKuma(c *sshConsole, dir string, checkAccess func() error, 
 	if err := startComposeProject(c, docker, dir, "homeprod-kuma", homeProdKumaCompose); err != nil {
 		return err
 	}
+	if err := restorePaperclipIngress(c, docker); err != nil {
+		return err
+	}
 	fmt.Fprintln(c.output, "Abra", homeProdKumaURL, "pelo Cloudflare Access. Para gerir os contêineres via SSH, use lazydocker.")
 	return nil
 }

@@ -62,6 +62,7 @@ func screenItems(page screen, device profile) []menuItem {
 			{title: "Iniciar e habilitar Docker", desc: "Ativar o serviço no boot e restaurar acesso ao grupo docker", action: "enable-docker"},
 			{title: "Subir Uptime Kuma e Cloudflare Tunnel", desc: "Iniciar a stack privada com o túnel já configurado", action: "setup-kuma"},
 			{title: "Subir Portainer e Cloudflare Tunnel", desc: "Iniciar o painel privado de administração do Docker", action: "setup-portainer"},
+			{title: "Subir Paperclip", desc: "Iniciar o orquestrador privado no túnel do Kuma", action: "setup-paperclip"},
 		}
 	case screenFish:
 		return []menuItem{{title: "Configurar Fish", desc: "Instalar as dependências e aplicar o config.fish", action: "setup-fish"}}

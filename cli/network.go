@@ -281,7 +281,7 @@ func (p profile) menuAction(action string) string {
 			return "homeprod-firewall"
 		case "setup-swap":
 			return "homeprod-swap"
-		case "generate", "setup-fish", "setup-fastfetch", "terminal-tools", "setup-docker", "enable-docker", "setup-kuma", "setup-portainer":
+		case "generate", "setup-fish", "setup-fastfetch", "terminal-tools", "setup-docker", "enable-docker", "setup-kuma", "setup-portainer", "setup-paperclip":
 			return "homeprod-" + action
 		}
 	}

@@ -33,7 +33,7 @@ func TestDockerMenu(t *testing.T) {
 		docker := openMenu(t, m, screenDocker)
 		items := docker.items()
 		if host == "homeprod" {
-			if len(items) != 4 || items[0].disabled || !items[1].disabled || !items[2].disabled || !items[3].disabled {
+			if len(items) != 5 || items[0].disabled || !items[1].disabled || !items[2].disabled || !items[3].disabled || !items[4].disabled {
 				t.Fatalf("menu Docker da VPS: %v", items)
 			}
 			docker.docker = dockerStatus{loaded: true, missing: []string{"docker"}}
@@ -41,14 +41,14 @@ func TestDockerMenu(t *testing.T) {
 				t.Fatal("não pode habilitar serviço sem Docker")
 			}
 			docker.docker = dockerStatus{loaded: true, active: true, missing: []string{"docker-compose"}}
-			if items := docker.items(); items[1].disabled || !items[2].disabled || !items[3].disabled {
+			if items := docker.items(); items[1].disabled || !items[2].disabled || !items[3].disabled || !items[4].disabled {
 				t.Fatalf("pré-requisitos do Compose: %v", items)
 			}
 			if view := docker.View(); !strings.Contains(view, "docker-compose ausente") || strings.Contains(view, "docker-machine") {
 				t.Fatalf("status Docker da VPS inválido: %s", view)
 			}
 			docker.docker.missing = nil
-			for i, action := range []string{"setup-docker", "enable-docker", "setup-kuma", "setup-portainer"} {
+			for i, action := range []string{"setup-docker", "enable-docker", "setup-kuma", "setup-portainer", "setup-paperclip"} {
 				item := docker.items()[i]
 				args := actionArgs(docker.profile.menuAction(item.action))
 				if item.disabled || !slices.Equal(args, []string{"--homeprod", action}) || consoleActionForArgs(args) == nil {

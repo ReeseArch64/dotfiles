@@ -41,6 +41,8 @@ func runHomeProdTools(c *sshConsole, action string) error {
 		return setupHomeProdKuma(c)
 	case "setup-portainer":
 		return setupHomeProdPortainer(c)
+	case "setup-paperclip":
+		return setupHomeProdPaperclip(c)
 	default:
 		return errors.New("ferramenta do HomeProd inválida")
 	}

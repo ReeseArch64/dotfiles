@@ -1,0 +1,38 @@
+name: homeprod-paperclip
+
+services:
+  paperclip:
+    image: ghcr.io/paperclipai/paperclip:2026.1202.0@sha256:ab6ee18e02ff5ea985339753dff3c1d5aec0318f1024be8e450d6f5ea71c0c57
+    restart: unless-stopped
+    pids_limit: 1024
+    stop_grace_period: 90s
+    env_file: ./paperclip.env
+    environment:
+      HOST: 0.0.0.0
+      PORT: '3100'
+      SERVE_UI: 'true'
+      PAPERCLIP_HOME: /paperclip
+      PAPERCLIP_DEPLOYMENT_MODE: authenticated
+      PAPERCLIP_DEPLOYMENT_EXPOSURE: private
+      PAPERCLIP_PUBLIC_URL: https://paperclip.reesearch64.com
+      PAPERCLIP_ALLOWED_HOSTNAMES: paperclip.reesearch64.com
+    volumes:
+      - data:/paperclip
+      - ./bootstrap.json:/etc/paperclip-bootstrap.json:ro
+    networks: [ingress]
+    security_opt: [no-new-privileges:true]
+    logging: {driver: local}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3100/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 6
+      start_period: 45s
+
+volumes:
+  data:
+
+networks:
+  ingress:
+    external: true
+    name: homeprod-paperclip-ingress
