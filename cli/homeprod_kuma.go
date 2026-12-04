@@ -65,7 +65,7 @@ func configureHomeProdKuma(c *sshConsole, dir string, checkAccess func() error, 
 	if err := ensureTunnelToken(dir, legacy, readToken); err != nil {
 		return err
 	}
-	if err := startHomeProdTunnelStack(c, docker, dir, "homeprod-kuma", homeProdKumaCompose); err != nil {
+	if err := startComposeProject(c, docker, dir, "homeprod-kuma", homeProdKumaCompose); err != nil {
 		return err
 	}
 	fmt.Fprintln(c.output, "Abra", homeProdKumaURL, "pelo Cloudflare Access. Para gerir os contêineres via SSH, use lazydocker.")
@@ -84,23 +84,6 @@ func homeProdLoopbackDocker(c *sshConsole) ([]string, error) {
 		return nil, errors.New("Docker Engine 28 ou mais novo é necessário para publicar somente em loopback")
 	}
 	return docker, nil
-}
-
-func startHomeProdTunnelStack(c *sshConsole, docker []string, dir, project, template string) error {
-	compose := strings.NewReplacer("@UID@", strconv.Itoa(os.Geteuid()), "@GID@", strconv.Itoa(os.Getegid())).Replace(template)
-	args := append(docker, "compose", "--project-name", project, "--project-directory", dir, "--env-file", "/dev/null", "-f", "-")
-	if _, err := c.commands.capture(compose, append(args, "config", "--quiet")...); err != nil {
-		return fmt.Errorf("validar Docker Compose de %s: %w", project, err)
-	}
-	if _, err := c.commands.capture(compose, append(args, "up", "-d")...); err != nil {
-		return fmt.Errorf("subir %s e conector: %w", project, err)
-	}
-	status, err := c.commands.capture(compose, append(args, "ps")...)
-	if err != nil {
-		return fmt.Errorf("stack iniciada, mas não foi possível consultar o estado dos contêineres: %w", err)
-	}
-	fmt.Fprintln(c.output, strings.TrimSpace(status))
-	return nil
 }
 
 func checkHomeProdKumaAccess() error {

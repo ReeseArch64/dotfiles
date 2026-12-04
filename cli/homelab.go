@@ -86,7 +86,7 @@ func runPrivilegedServerAction(device profile, osID, action, connection string) 
 	defer stop()
 	commands := sshCommandsWithContext(ctx)
 	const sshConfig = "/etc/ssh/sshd_config"
-	if device.prefix == "homeprod" && (action == "prepare-ssh" || action == "harden-ssh") {
+	if device.isVPS() && (action == "prepare-ssh" || action == "harden-ssh") {
 		if err := checkHomeProdSSHConfig(sshConfig); err != nil {
 			return err
 		}
@@ -110,8 +110,8 @@ func runPrivilegedServerAction(device profile, osID, action, connection string) 
 		}
 		return applyServerSwap(ctx, "/etc/fstab", path, size, commands, systemSSHCommands(), serverBackupAsUser(ctx, account, device.prefix, "Swap"))
 	case "apply-firewall":
-		if device.prefix == "homeprod" {
-			return applyHomeProdFirewall(ctx, account.Username, connection)
+		if device.isVPS() {
+			return applyVPSFirewall(ctx, account.Username, connection)
 		}
 		lan, err := detectLAN()
 		if err != nil {

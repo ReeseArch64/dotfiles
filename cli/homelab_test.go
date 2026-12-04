@@ -13,54 +13,39 @@ import (
 )
 
 func TestHomelabMenuRoutesOnlyItsActions(t *testing.T) {
-	menu := newMenu("homelab-alan")
-	menu.osID = "ubuntu"
-	system, _ := menu.handleKey("1")
-	items := system.(model).items()
-	if len(items) < 2 || !items[1].disabled || items[1].action != "sdk-links" {
-		t.Fatalf("migração SDK deveria ficar desabilitada no Homelab: %v", items)
-	}
-	if next, cmd := system.(model).handleKey("2"); cmd != nil || next.(model).screen != screenSystem {
-		t.Fatal("atalho acionou a migração SDK no Homelab")
+	menu := newMenuForOS("homelab-alan", "ubuntu")
+	system := openMenu(t, menu, screenSystem)
+	if _, found := findMenuLink(system, screenStorage); found {
+		t.Fatal("migração de workstation visível no Homelab")
 	}
 	if err := runSDKMigration(menu.profile, sshConsole{}); err == nil {
 		t.Fatal("a execução direta permitiu a migração SDK no Homelab")
 	}
+	server := openMenu(t, system, screenServer)
+	security := openMenu(t, menu, screenSecurity)
+	programs := openMenu(t, menu, screenPrograms)
 	for _, tt := range []struct {
-		keys   []string
+		group  model
+		page   screen
 		action string
 	}{
-		{[]string{"2", "1"}, "ssh"},
-		{[]string{"2", "2"}, "firewall"},
-		{[]string{"1", "5", "4"}, "casaos"},
-		{[]string{"1", "5", "2"}, "dns"},
-		{[]string{"1", "5", "3"}, "swap"},
-		{[]string{"1", "3"}, "fish"},
-		{[]string{"1", "4"}, "fastfetch"},
-		{[]string{"6", "2"}, "tools"},
+		{security, screenSSH, "ssh"},
+		{security, screenFirewall, "firewall"},
+		{server, screenCasaOS, "casaos"},
+		{server, screenDNS, "dns"},
+		{server, screenSwap, "swap"},
+		{system, screenFish, "fish"},
+		{system, screenFastfetch, "fastfetch"},
+		{programs, screenTerminalTools, "tools"},
 	} {
-		current := menu
-		for _, key := range tt.keys {
-			next, _ := current.handleKey(key)
-			current = next.(model)
-		}
+		current := openMenu(t, tt.group, tt.page)
 		items := current.items()
-		if tt.action == "tools" {
-			for _, item := range items {
-				if item.action != "terminal-tools" && !item.disabled {
-					t.Fatalf("instalador de workstation habilitado no Homelab: %s", item.action)
-				}
-			}
-		}
-		index := slices.IndexFunc(items, func(item menuItem) bool {
-			return current.profile.menuAction(item.action) == "homelab-"+tt.action
-		})
-		if index < 0 || items[index].disabled {
+		if len(items) != 1 || items[0].disabled {
 			t.Fatalf("submenu de %s: %v", tt.action, items)
 		}
-		command, err := actionCommand(current.profile.menuAction(items[index].action), items[index].title)
-		if err != nil || !slices.Equal(command.Args[1:], []string{"--homelab", tt.action}) {
-			t.Fatalf("ação %s: %v, %v", tt.action, command, err)
+		args := actionArgs(current.profile.menuAction(items[0].action))
+		if !slices.Equal(args, []string{"--homelab", tt.action}) || consoleActionForArgs(args) == nil {
+			t.Fatalf("ação %s: %v", tt.action, args)
 		}
 	}
 	if ubuntuRelease("ID=debian\nID_LIKE=ubuntu\n") || !ubuntuRelease("NAME=Ubuntu\nID=\"ubuntu\"\n") {

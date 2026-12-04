@@ -11,6 +11,8 @@ func consoleActionForArgs(args []string) consoleAction {
 		return func(p profile, c sshConsole) error { return runHomeProdAction(p, args[1:], c) }
 	case "--homelab":
 		return func(p profile, c sshConsole) error { return runHomelabAction(p, args[1:], c) }
+	case "--homeploy":
+		return func(p profile, c sshConsole) error { return runHomePloyAction(p, args[1:], c) }
 	case "--network":
 		return func(p profile, c sshConsole) error { return runNetworkAction(p, args[1:], c) }
 	}

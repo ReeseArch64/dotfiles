@@ -19,33 +19,18 @@ func TestServerMenuSwapAvailability(t *testing.T) {
 		{"desktop", "cachyos", nil},
 	} {
 		t.Run(tt.host+"/"+tt.osID, func(t *testing.T) {
-			m := newMenuForOS(tt.host, tt.osID)
-			next, _ := m.handleKey("1")
-			m = next.(model)
-			next, _ = m.handleKey("5")
-			m = next.(model)
-			if (m.screen == screenServer) != (len(tt.want) > 0) {
-				t.Fatalf("acesso ao menu Servidor incorreto: %s", screenTitle(m.screen))
+			m := openMenu(t, newMenuForOS(tt.host, tt.osID), screenSystem)
+			if _, found := findMenuLink(m, screenServer); found != (len(tt.want) > 0) {
+				t.Fatalf("acesso ao menu Servidor incorreto: %v", m.items())
 			}
-			m.screen = screenServer
-			items := m.items()
-			if got := menuTitles(items); !slices.Equal(got, []string{"Preparar VPS", "DNS", "Swap", "CasaOS"}) {
-				t.Fatalf("opções do Servidor: %v", got)
-			}
-			var enabled []string
-			for _, item := range items {
-				if !item.disabled {
-					enabled = append(enabled, item.title)
-				}
-			}
-			if !slices.Equal(enabled, tt.want) {
-				t.Fatalf("opções habilitadas: %v, esperava %v", enabled, tt.want)
-			}
-			if len(enabled) == 0 {
+			if len(tt.want) == 0 {
 				return
 			}
-			next, _ = m.handleKey("3")
-			m = next.(model)
+			m = openMenu(t, m, screenServer)
+			if got := menuTitles(m.items()); !slices.Equal(got, tt.want) {
+				t.Fatalf("opções do Servidor: %v, esperava %v", got, tt.want)
+			}
+			m = openMenu(t, m, screenSwap)
 			item := m.items()[0]
 			args := actionArgs(m.profile.menuAction(item.action))
 			if m.screen != screenSwap || item.disabled || !slices.Equal(args, []string{"--" + tt.host, "swap"}) || consoleActionForArgs(args) == nil {

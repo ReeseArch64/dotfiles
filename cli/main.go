@@ -9,7 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-const version = "1.42.0"
+const version = "1.45.0"
 
 type profile struct {
 	prefix      string
@@ -38,6 +38,7 @@ func identifyProfile(hostname string) profile {
 		"desktop":  {"desktop", "Desktop", cachyos},
 		"laptop":   {"laptop", "Laptop", cachyos},
 		"homeprod": {"homeprod", "HomeProd", "Arch Linux"},
+		"homeploy": {"homeploy", "HomePloy", "Ubuntu"},
 		"homelab":  {"homelab", "Homelab", "Ubuntu"},
 	}
 	var detected profile
@@ -67,8 +68,24 @@ func (p profile) isHomeProdArch(osID string) bool {
 	return p.prefix == "homeprod" && osID == "arch"
 }
 
+func (p profile) isHomePloy(osID string) bool {
+	return p.prefix == "homeploy" && osID == "ubuntu"
+}
+
+func (p profile) isVPS() bool {
+	return p.prefix == "homeprod" || p.prefix == "homeploy"
+}
+
 func (p profile) isServer() bool {
-	return p.prefix == "homelab" || p.prefix == "homeprod"
+	return p.isVPS() || p.prefix == "homelab"
+}
+
+func (p profile) supportsWorkstation(osID string) bool {
+	return p.sshKeyName() != "" && (osID == "arch" || osID == "cachyos")
+}
+
+func (p profile) supportsServer(osID string) bool {
+	return p.isHomeProdArch(osID) || p.isServer() && osID == "ubuntu"
 }
 
 func main() {

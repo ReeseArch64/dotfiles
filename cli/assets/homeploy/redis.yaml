@@ -1,0 +1,29 @@
+services:
+  redis:
+    image: redis:8-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    restart: unless-stopped
+    env_file: ./credentials.env
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        cfg=$$(mktemp /tmp/homeploy-redis.XXXXXX)
+        printf 'requirepass %s\nappendonly yes\n' "$$REDIS_PASSWORD" > "$$cfg"
+        unset REDIS_PASSWORD
+        chown redis:redis "$$cfg"
+        exec /usr/local/bin/docker-entrypoint.sh redis-server "$$cfg"
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=1m"]
+    volumes:
+      - data:/data
+    networks: [data]
+    security_opt: [no-new-privileges:true]
+    logging: {driver: local}
+
+networks:
+  data:
+    external: true
+    name: homeploy-data
+
+volumes:
+  data:

@@ -20,7 +20,7 @@ var (
 )
 
 func (m model) subtitle() string {
-	if m.profile.prefix == "" {
+	if !m.profile.supportsWorkstation(m.osID) && !m.profile.supportsServer(m.osID) {
 		return "Sem suporte · by ReeseArch64 · v" + version
 	}
 	return m.profile.environment + " · by ReeseArch64 · " + m.profile.name + " · v" + version

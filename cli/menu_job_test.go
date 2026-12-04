@@ -99,9 +99,13 @@ func TestNoctaliaRequirementsAndRefresh(t *testing.T) {
 		}
 	}
 	install("official/world_clock")
-	m := newMenu("laptop")
+	m := newMenuForOS("laptop", "cachyos")
 	m.screen = screenSystem
-	next, cmd := m.handleKey("7")
+	item, found := findMenuLink(m, screenNoctalia)
+	if !found {
+		t.Fatal("menu Noctalia ausente")
+	}
+	next, cmd := m.selectItem(item)
 	next, _ = next.Update(cmd())
 	page := next.(model)
 	if page.screen != screenNoctalia || !strings.Contains(ansi.Strip(page.View()), "Plugins pendentes") {

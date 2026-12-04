@@ -50,7 +50,7 @@ func configureHomeProdPortainer(c *sshConsole, dir string, checkAccess func() er
 	if err := ensureTunnelToken(dir, "", readToken); err != nil {
 		return err
 	}
-	if err := startHomeProdTunnelStack(c, docker, dir, "homeprod-portainer", homeProdPortainerCompose); err != nil {
+	if err := startComposeProject(c, docker, dir, "homeprod-portainer", homeProdPortainerCompose); err != nil {
 		return err
 	}
 	fmt.Fprintln(c.output, "Abra", homeProdPortainerURL, "no navegador do seu computador.")

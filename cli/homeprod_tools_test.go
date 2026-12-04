@@ -19,7 +19,7 @@ func TestHomeProdToolRoutesOnlyOnArch(t *testing.T) {
 		want []string
 	}{
 		{screenSystem, []string{"Fish", "Fastfetch", "Servidor"}},
-		{screenPrograms, []string{"Ferramentas Essenciais", "Ferramentas de Terminal"}},
+		{screenPrograms, []string{"Ferramentas de Terminal"}},
 		{screenProgramming, []string{"Git", "Mise", "Docker", "Login das CLIs"}},
 	} {
 		for _, osID := range []string{"arch", "ubuntu", "cachyos"} {
@@ -47,7 +47,6 @@ func TestHomeProdToolRoutesOnlyOnArch(t *testing.T) {
 		page screen
 		args []string
 	}{
-		{screenEssentials, []string{"--homeprod", "packages"}},
 		{screenTerminalTools, []string{"--homeprod", "terminal-tools"}},
 		{screenFish, []string{"--homeprod", "setup-fish"}},
 		{screenFastfetch, []string{"--homeprod", "setup-fastfetch"}},

@@ -19,207 +19,107 @@ func actionCommand(action, _ string) (*exec.Cmd, error) {
 	return exec.Command("dotfiles", args...), nil
 }
 
-func TestMenuSelectsSSHKeyByHostname(t *testing.T) {
-	tests := []struct {
-		hostname string
-		keyName  string
-		subtitle string
-	}{
-		{"desktop-alan", "id_desktop", "CachyOS · Niri · Noctalia Shell · by ReeseArch64 · Desktop"},
-		{"LAPTOP-ALAN", "id_laptop", "CachyOS · Niri · Noctalia Shell · by ReeseArch64 · Laptop"},
-		{"homeprod-alan", "", "Arch Linux · by ReeseArch64 · HomeProd"},
-		{"homelab", "", "Ubuntu · by ReeseArch64 · Homelab"},
-		{"HOMELAB-ALAN", "", "Ubuntu · by ReeseArch64 · Homelab"},
-		{"desktop-laptop", "", "Sem suporte · by ReeseArch64"},
-		{"homelab-homeprod", "", "Sem suporte · by ReeseArch64"},
-		{"notebook", "", "Sem suporte · by ReeseArch64"},
+func findMenuLink(m model, target screen) (menuItem, bool) {
+	for _, item := range m.items() {
+		if item.goTo == target {
+			return item, true
+		}
 	}
-	for _, tt := range tests {
-		t.Run(tt.hostname, func(t *testing.T) {
-			m := newMenuForOS(tt.hostname, "arch")
+	return menuItem{}, false
+}
+
+func openMenu(t *testing.T, m model, target screen) model {
+	t.Helper()
+	item, found := findMenuLink(m, target)
+	if !found {
+		t.Fatalf("%s ausente em %s: %v", screenTitle(target), screenTitle(m.screen), menuTitles(m.items()))
+	}
+	next, _ := m.selectItem(item)
+	child := next.(model)
+	if child.screen != target {
+		t.Fatalf("não abriu %s: %v", screenTitle(target), item)
+	}
+	return child
+}
+
+func TestMenuSelectsSSHKeyByHostname(t *testing.T) {
+	for _, tt := range []struct {
+		host, osID, key, subtitle string
+	}{
+		{"desktop-alan", "cachyos", "id_desktop", "CachyOS · Niri · Noctalia Shell · by ReeseArch64 · Desktop"},
+		{"LAPTOP-ALAN", "cachyos", "id_laptop", "CachyOS · Niri · Noctalia Shell · by ReeseArch64 · Laptop"},
+		{"homeprod-alan", "arch", "", "Arch Linux · by ReeseArch64 · HomeProd"},
+		{"HOMELAB-ALAN", "ubuntu", "", "Ubuntu · by ReeseArch64 · Homelab"},
+		{"homeploy-alan", "ubuntu", "", "Ubuntu · by ReeseArch64 · HomePloy"},
+		{"desktop-laptop", "arch", "", "Sem suporte · by ReeseArch64"},
+		{"homelab-homeprod", "ubuntu", "", "Sem suporte · by ReeseArch64"},
+		{"notebook", "arch", "", "Sem suporte · by ReeseArch64"},
+	} {
+		t.Run(tt.host, func(t *testing.T) {
+			m := newMenuForOS(tt.host, tt.osID)
 			m.width = 100
-			if !strings.Contains(m.View(), tt.subtitle+" · v"+version) {
-				t.Fatalf("subtítulo incorreto: %q", m.subtitle())
-			}
-			if got := m.profile.sshKeyName(); got != tt.keyName {
-				t.Fatalf("nome da chave = %q, esperado %q", got, tt.keyName)
-			}
-			want := []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "Agentes de IA", "Programas", "Sair"}
-			if items := menuTitles(m.items()); !slices.Equal(items, want) {
-				t.Fatalf("opções = %v, esperado %v", items, want)
-			}
-			if tt.keyName != "" {
-				programming, _ := m.selectItem(m.items()[3])
-				programmingMenu := programming.(model)
-				wantProgramming := []string{"Git", "Mise", "Docker", "Login das CLIs", "Instalar Rust", "Instalar Android CLI"}
-				if got := menuTitles(programmingMenu.items()); !slices.Equal(got, wantProgramming) {
-					t.Fatalf("menu de programação = %v", got)
-				}
-				gitMenu, _ := programmingMenu.selectItem(programmingMenu.items()[0])
-				if got := gitMenu.(model).items(); len(got) != 1 || got[0].action != "setup-git" {
-					t.Fatalf("menu Git = %v", got)
-				}
-				miseMenu, _ := programmingMenu.selectItem(programmingMenu.items()[1])
-				miseItems := miseMenu.(model).items()
-				if len(miseItems) != 1 {
-					t.Fatalf("menu Mise = %v", miseItems)
-				}
-				miseCommand, err := actionCommand(miseItems[0].action, miseItems[0].title)
-				if err != nil || !slices.Equal(miseCommand.Args[1:], []string{"--setup-mise"}) {
-					t.Fatalf("ação do Mise: %v, %v", miseCommand, err)
-				}
-				for index, action := range []string{"install-rust", "install-android-cli"} {
-					item := programmingMenu.items()[len(wantProgramming)-2+index]
-					command, err := actionCommand(item.action, item.title)
-					if item.disabled || err != nil || !slices.Equal(command.Args[1:], []string{"--packages", action}) {
-						t.Fatalf("ação de %s: %v, %v", action, command, err)
-					}
-				}
-				browser, _ := m.selectItem(m.items()[2])
-				browserItems := browser.(model).items()
-				if got := menuTitles(browserItems); !slices.Equal(got, []string{"Instalar Firefox"}) {
-					t.Fatalf("menu de navegador = %v", got)
-				}
-				firefox := browserItems[0]
-				firefoxCommand, err := actionCommand(firefox.action, firefox.title)
-				if firefox.disabled || err != nil || !slices.Equal(firefoxCommand.Args[1:], []string{"--packages", "install-firefox"}) {
-					t.Fatalf("ação do Firefox: %v, %v", firefoxCommand, err)
-				}
-				system, _ := m.selectItem(m.items()[0])
-				osMenu := system.(model)
-				if got := menuTitles(osMenu.items()); !slices.Equal(got, []string{
-					"Mouse personalizado", "Migrar pastas para /mnt/sdk", "Fish", "Fastfetch", "Servidor", "Papéis de parede", "Noctalia", "Armazenamento e projetos", "Niri",
-				}) {
-					t.Fatalf("menu do sistema = %v", got)
-				}
-				if height := lipgloss.Height(osMenu.View()); height != osMenu.height {
-					t.Fatalf("menu do sistema ocupa %d linhas em terminal com %d", height, osMenu.height)
-				}
-				niri := osMenu.items()[8]
-				niriCommand, err := actionCommand(niri.action, niri.title)
-				if niri.disabled || err != nil || !slices.Equal(niriCommand.Args[1:], []string{"--setup-niri"}) {
-					t.Fatalf("ação do Niri: %v, %v", niriCommand, err)
-				}
-				osMenu.osID = "cachyos"
-				storage, _ := osMenu.handleKey("8")
-				items := storage.(model).items()
-				if got := menuTitles(items); !slices.Equal(got, []string{"Migrar pastas para /mnt/storage", "Configurar ~/Projects"}) {
-					t.Fatalf("menu Armazenamento e projetos = %v", got)
-				}
-				for index, flag := range []string{"--storage-links", "--setup-workspaces"} {
-					item := items[index]
-					command, err := actionCommand(item.action, item.title)
-					if item.disabled || err != nil || !slices.Equal(command.Args[1:], []string{flag}) {
-						t.Fatalf("ação de armazenamento %s: %v, %v", item.title, command, err)
-					}
-				}
-				programs, _ := m.handleKey("6")
-				programMenu := programs.(model)
-				if programMenu.screen != screenPrograms {
-					t.Fatal("atalho não abriu Programas")
-				}
-				if got := menuTitles(programMenu.items()); !slices.Equal(got, []string{
-					"Ferramentas Essenciais", "Ferramentas de Terminal", "Drivers", "Terminal", "Instalar ArtCraft Launcher",
-					"Instalar Zed", "Configurar Obsidian", "Configurar Turing Smart Screen", "Aplicativos pré-instalados", "Configurar Discord e BetterDiscord", "Instalar Android Studio",
-				}) {
-					t.Fatalf("menu Programas = %v", got)
-				}
-				launcher := programMenu.items()[4]
-				launcherCommand, err := actionCommand(launcher.action, launcher.title)
-				if launcher.disabled || err != nil || !slices.Equal(launcherCommand.Args[1:], []string{"--packages", "install-artcraft-launcher"}) {
-					t.Fatalf("ação do ArtCraft Launcher: %v, %v", launcherCommand, err)
-				}
-				for index, action := range []string{"install-zed", "setup-obsidian", "setup-turing"} {
-					item := programMenu.items()[5+index]
-					command, err := actionCommand(item.action, item.title)
-					unavailable := action == "setup-turing" && m.profile.prefix != "desktop"
-					if item.disabled != unavailable || err != nil || !slices.Equal(command.Args[1:], []string{"--packages", action}) {
-						t.Fatalf("ação de %s: %v, %v, %v", action, item, command, err)
-					}
-					if unavailable {
-						next, run := programMenu.selectItem(item)
-						if next.(model).screen != screenPrograms || run != nil {
-							t.Fatal("Turing Smart Screen bloqueado iniciou uma ação")
-						}
-					}
-				}
-				for index, action := range []string{"setup-discord", "install-android-studio"} {
-					item := programMenu.items()[9+index]
-					command, err := actionCommand(item.action, item.title)
-					if item.disabled || err != nil || !slices.Equal(command.Args[1:], []string{"--packages", action}) {
-						t.Fatalf("ação de %s: %v, %v", action, command, err)
-					}
-				}
-				wallpapers := osMenu.items()[5]
-				wallpapersCommand, err := actionCommand(wallpapers.action, wallpapers.title)
-				if wallpapers.disabled || err != nil || !slices.Equal(wallpapersCommand.Args[1:], []string{"--wallpapers"}) {
-					t.Fatalf("ação de papéis de parede: %v, %v", wallpapersCommand, err)
-				}
-				next, _ := osMenu.selectItem(osMenu.items()[6])
-				noctaliaMenu := next.(model)
-				if noctaliaMenu.screen != screenNoctalia || !noctaliaMenu.items()[1].disabled {
-					t.Fatal("Noctalia deve verificar os requisitos antes de aplicar")
-				}
-				noctaliaMenu.dependency = dependencyResult{request: noctaliaMenu.statusRequest}
-				noctalia := noctaliaMenu.items()[1]
-				noctaliaCommand, err := actionCommand(noctalia.action, noctalia.title)
-				if noctalia.disabled || err != nil || !slices.Equal(noctaliaCommand.Args[1:], []string{"--setup-noctalia"}) {
-					t.Fatalf("ação do Noctalia: %v, %v", noctaliaCommand, err)
-				}
-				terminal, _ := programMenu.handleKey("4")
-				terminalItems := terminal.(model).items()
-				if got := menuTitles(terminalItems); !slices.Equal(got, []string{"Instalar Kitty"}) {
-					t.Fatalf("submenu Terminal = %v", got)
-				}
-				command, err := actionCommand(terminalItems[0].action, terminalItems[0].title)
-				if err != nil || !slices.Equal(command.Args[1:], []string{"--packages", "install-kitty"}) {
-					t.Fatalf("ação de instalação do Kitty: %v, %v", command, err)
-				}
-				for index, app := range []string{"fish", "fastfetch"} {
-					child, _ := osMenu.selectItem(osMenu.items()[index+2])
-					items := child.(model).items()
-					if len(items) != 1 {
-						t.Fatalf("submenu de %s: %v", app, items)
-					}
-					command, err := actionCommand(items[0].action, items[0].title)
-					if err != nil || !slices.Equal(command.Args[1:], []string{"--terminal-config", app}) {
-						t.Fatalf("ação de %s: %v, %v", app, command, err)
-					}
-				}
-				for index, actions := range [][]string{{"essential-tools"}, {"install-yay", "terminal-tools", "install-posting", "install-lunarvim"}, {"drivers"}} {
-					child, _ := programMenu.selectItem(programMenu.items()[index])
-					items := child.(model).items()
-					if len(items) != len(actions) {
-						t.Fatalf("submenu de ferramentas %d: %v", index, items)
-					}
-					for index, action := range actions {
-						command, err := actionCommand(items[index].action, items[index].title)
-						if err != nil || !slices.Equal(command.Args[1:], []string{"--packages", action}) {
-							t.Fatalf("ação de ferramentas %s: %v, %v", action, command, err)
-						}
-					}
-				}
-				security, _ := m.selectItem(m.items()[1])
-				securityMenu := security.(model)
-				if got := menuTitles(securityMenu.items()); !slices.Equal(got, []string{"SSH", "Firewall", "Proton Pass"}) {
-					t.Fatalf("menu Segurança = %v", got)
-				}
-				if securityMenu.items()[2].goTo != screenProtonPass {
-					t.Fatal("ação do Proton Pass ausente")
-				}
-				submenu, _ := securityMenu.selectItem(securityMenu.items()[0])
-				ssh := submenu.(model)
-				want := []string{"Configurar SSH", "Criar chave SSH", "Chaves autorizadas"}
-				if got := menuTitles(ssh.items()); !slices.Equal(got, want) {
-					t.Fatalf("submenu SSH = %v, esperado %v", got, want)
-				}
-				keys, _ := ssh.selectItem(ssh.items()[2])
-				want = []string{"Adicionar chave pública", "Visualizar chaves atuais", "Remover chave pública"}
-				if got := menuTitles(keys.(model).items()); !slices.Equal(got, want) {
-					t.Fatalf("submenu de chaves = %v, esperado %v", got, want)
-				}
+			if got := m.profile.sshKeyName(); got != tt.key || !strings.Contains(m.View(), tt.subtitle+" · v"+version) {
+				t.Fatalf("identidade: %q, %q", got, m.subtitle())
 			}
 		})
+	}
+}
+
+func TestWorkstationCatalogRoutes(t *testing.T) {
+	for _, hostname := range []string{"desktop", "laptop"} {
+		m := newMenuForOS(hostname, "cachyos")
+		programming := openMenu(t, m, screenProgramming)
+		programs := openMenu(t, m, screenPrograms)
+		system := openMenu(t, m, screenSystem)
+		if height := lipgloss.Height(system.View()); height != system.height {
+			t.Fatalf("menu do sistema ocupa %d linhas em terminal com %d", height, system.height)
+		}
+		noctalia := openMenu(t, system, screenNoctalia)
+		if !noctalia.items()[1].disabled {
+			t.Fatal("Noctalia deve verificar requisitos antes de aplicar")
+		}
+		noctalia.dependency = dependencyResult{request: noctalia.statusRequest}
+		for _, tt := range []struct {
+			menu   model
+			action string
+			flags  []string
+		}{
+			{programming, "install-rust", []string{"--packages", "install-rust"}},
+			{programming, "install-android-cli", []string{"--packages", "install-android-cli"}},
+			{openMenu(t, programming, screenGit), "setup-git", []string{"--setup-git"}},
+			{openMenu(t, programming, screenMise), "setup-mise", []string{"--setup-mise"}},
+			{openMenu(t, m, screenWebBrowser), "install-firefox", []string{"--packages", "install-firefox"}},
+			{system, "wallpapers", []string{"--wallpapers"}},
+			{system, "setup-niri", []string{"--setup-niri"}},
+			{openMenu(t, system, screenStorage), "sdk-links", []string{"--sdk-links"}},
+			{openMenu(t, system, screenStorage), "storage-links", []string{"--storage-links"}},
+			{openMenu(t, system, screenStorage), "setup-workspaces", []string{"--setup-workspaces"}},
+			{openMenu(t, system, screenFish), "setup-fish", []string{"--terminal-config", "fish"}},
+			{openMenu(t, system, screenFastfetch), "setup-fastfetch", []string{"--terminal-config", "fastfetch"}},
+			{noctalia, "setup-noctalia", []string{"--setup-noctalia"}},
+			{programs, "install-artcraft-launcher", []string{"--packages", "install-artcraft-launcher"}},
+			{programs, "install-zed", []string{"--packages", "install-zed"}},
+			{programs, "setup-obsidian", []string{"--packages", "setup-obsidian"}},
+			{programs, "setup-discord", []string{"--packages", "setup-discord"}},
+			{programs, "install-android-studio", []string{"--packages", "install-android-studio"}},
+			{openMenu(t, programs, screenTerminal), "install-kitty", []string{"--packages", "install-kitty"}},
+			{openMenu(t, programs, screenDrivers), "drivers", []string{"--packages", "drivers"}},
+			{openMenu(t, programs, screenEssentials), "essential-tools", []string{"--packages", "essential-tools"}},
+			{openMenu(t, programs, screenTerminalTools), "terminal-tools", []string{"--packages", "terminal-tools"}},
+		} {
+			items := tt.menu.items()
+			i := slices.IndexFunc(items, func(item menuItem) bool { return item.action == tt.action })
+			if i < 0 || items[i].disabled {
+				t.Fatalf("ação %s indisponível: %v", tt.action, items)
+			}
+			if got := actionArgs(items[i].action); !slices.Equal(got, tt.flags) || consoleActionForArgs(got) == nil {
+				t.Fatalf("ação %s tem rota incorreta: %v", tt.action, got)
+			}
+		}
+		items := programs.items()
+		if got := slices.ContainsFunc(items, func(item menuItem) bool { return item.action == "setup-turing" }); got != (hostname == "desktop") {
+			t.Fatalf("Turing não respeita perfil: %v", items)
+		}
 	}
 }
 
@@ -235,6 +135,9 @@ func TestMenuStructureAndAvailability(t *testing.T) {
 		{"homelab", "ubuntu", []string{"Sistema Operacional", "Segurança", "Programas", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
 		{"homeprod", "arch", []string{"Sistema Operacional", "Segurança", "Programação", "Programas", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH", "Criar chave SSH"}},
 		{"homeprod", "ubuntu", []string{"Sistema Operacional", "Segurança", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
+		{"homeploy", "ubuntu", []string{"Sistema Operacional", "Segurança", "Infraestrutura de deploy", "Serviços do HomePloy", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
+		{"homeploy", "arch", []string{"Sair"}, nil, nil},
+		{"desktop", "ubuntu", []string{"Sair"}, nil, nil},
 		{"homeprod", "cachyos", []string{"Sair"}, nil, nil},
 		{"homelab", "arch", []string{"Sair"}, nil, nil},
 		{"unknown", "arch", []string{"Sair"}, nil, nil},
@@ -249,14 +152,19 @@ func TestMenuStructureAndAvailability(t *testing.T) {
 				menu.screen = page
 				items := menu.items()
 				var enabled []string
-				for i, item := range items {
+				for _, item := range items {
+					if !menu.menuItemAvailable(item) {
+						t.Fatalf("item incompatível visível em %s: %v", screenTitle(page), item)
+					}
+					if item.action != "" {
+						args := actionArgs(menu.profile.menuAction(item.action))
+						if consoleActionForArgs(args) == nil {
+							t.Fatalf("ação sem rota: %s, %v", item.action, args)
+						}
+					}
 					if !item.disabled {
 						enabled = append(enabled, item.title)
 					}
-					items[i].disabled = false
-				}
-				if !slices.Equal(items, screenItems(page, menu.profile)) {
-					t.Fatalf("estrutura diferente em %s: %v", screenTitles[page], items)
 				}
 				switch page {
 				case screenMain:
@@ -279,29 +187,20 @@ func TestMenuStructureAndAvailability(t *testing.T) {
 
 func TestMenuNavigationSkipsUnavailableItems(t *testing.T) {
 	menu := newMenuForOS("homelab", "ubuntu")
-	if got := menu.menuCursor(menu.items()); got != 0 {
-		t.Fatalf("seleção inicial deveria ser Sistema Operacional: %d", got)
+	if _, found := findMenuLink(menu, screenWebBrowser); found {
+		t.Fatal("Navegador Web visível no Homelab")
 	}
-	if next, command := menu.handleKey("3"); command != nil || next.(model).screen != screenMain {
-		t.Fatal("atalho abriu Navegador Web desabilitado")
+	if next, _ := menu.handleKey("3"); next.(model).screen != screenPrograms {
+		t.Fatal("atalhos não foram compactados após ocultar itens")
 	}
 	next, _ := menu.handleKey("down")
-	menu = next.(model)
-	next, _ = menu.handleKey("down")
-	menu = next.(model)
-	if got := menu.menuCursor(menu.items()); got != 5 {
+	next, _ = next.(model).handleKey("down")
+	if got := next.(model).menuCursor(next.(model).items()); got != 2 {
 		t.Fatalf("seleção seguinte deveria ser Programas: %d", got)
 	}
-	next, _ = menu.handleKey("enter")
+	next, _ = next.(model).handleKey("enter")
 	if next.(model).screen != screenPrograms {
 		t.Fatal("Enter não abriu Programas")
-	}
-	menu = newMenuForOS("homeprod", "arch")
-	if got := menu.menuCursor(menu.items()); got != 0 {
-		t.Fatalf("seleção inicial deveria ser Sistema Operacional: %d", got)
-	}
-	if next, command := menu.handleKey("3"); command != nil || next.(model).screen != screenMain {
-		t.Fatal("atalho abriu Navegador Web desabilitado")
 	}
 }
 
@@ -320,15 +219,16 @@ func TestSDKMigrationOnlyOnCachyOSWorkstations(t *testing.T) {
 	} {
 		m := newMenu(tt.host)
 		m.osID = osReleaseID(tt.release)
-		m.screen = screenSystem
-		if m.items()[1].disabled == tt.allowed || m.profile.canMigrateSDK(m.osID) != tt.allowed {
+		m.screen = screenStorage
+		visible := slices.ContainsFunc(m.items(), func(item menuItem) bool { return item.action == "sdk-links" })
+		if visible != tt.allowed || m.profile.canMigrateSDK(m.osID) != tt.allowed {
 			t.Fatalf("host %s, os-release %q: migração SDK deveria estar habilitada=%t", tt.host, tt.release, tt.allowed)
 		}
 	}
 }
 
 func TestLegacyMenuCardsAndCursor(t *testing.T) {
-	m := newMenu("laptop-alan")
+	m := newMenuForOS("laptop-alan", "cachyos")
 	m.width, m.height = 100, 35
 	m.status = networkStatus{loaded: true, sshInstalled: true, sshActive: true, sshEnabled: true, port: "22", password: "no", root: "no"}
 	security, _ := m.handleKey("2")

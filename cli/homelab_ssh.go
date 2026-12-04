@@ -127,7 +127,7 @@ func prepareServerSSH(commands sshCommands, osID string) error {
 
 func serverSSHConfig(original []byte, username string, device profile) ([]byte, error) {
 	remaining := string(original)
-	for _, name := range []string{"Homelab", "HomeProd"} {
+	for _, name := range []string{"Homelab", "HomeProd", "HomePloy"} {
 		if after, ok := strings.CutPrefix(remaining, "# BEGIN Dotfiles "+name+" SSH\n"); ok {
 			_, rest, found := strings.Cut(after, "# END Dotfiles "+name+" SSH\n")
 			if !found {

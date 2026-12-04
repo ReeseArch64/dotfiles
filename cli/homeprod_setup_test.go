@@ -21,16 +21,11 @@ func TestHomeProdSetupMenuOnlyOnArch(t *testing.T) {
 	} {
 		m := newMenuForOS(tt.host, tt.osID)
 		m.screen = screenServer
-		item := m.items()[0]
-		if item.goTo != screenVPSSetup || item.disabled == tt.enabled {
-			t.Fatalf("%s/%s: item de preparação incorreto: %v", tt.host, tt.osID, item)
-		}
-		next, _ := m.handleKey("1")
-		m = next.(model)
-		if (m.screen == screenVPSSetup) != tt.enabled {
-			t.Fatalf("%s/%s: rota de preparação incorreta", tt.host, tt.osID)
+		if _, found := findMenuLink(m, screenVPSSetup); found != tt.enabled {
+			t.Fatalf("%s/%s: item de preparação incorreto: %v", tt.host, tt.osID, m.items())
 		}
 		if tt.enabled {
+			m = openMenu(t, m, screenVPSSetup)
 			for i, action := range []string{"packages", "user"} {
 				it := m.items()[i]
 				args := actionArgs(m.profile.menuAction(it.action))

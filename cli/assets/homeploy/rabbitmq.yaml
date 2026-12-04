@@ -1,0 +1,21 @@
+services:
+  rabbitmq:
+    image: rabbitmq:4.3-management@sha256:625551acac279edb97ad96c023e151a0a0d74d5c20ab89a43f6ebeb895d26797
+    hostname: homeploy-rabbitmq
+    restart: unless-stopped
+    env_file: ./credentials.env
+    environment:
+      RABBITMQ_DEFAULT_USER: homeploy-admin
+    volumes:
+      - data:/var/lib/rabbitmq
+    networks: [data]
+    security_opt: [no-new-privileges:true]
+    logging: {driver: local}
+
+networks:
+  data:
+    external: true
+    name: homeploy-data
+
+volumes:
+  data:

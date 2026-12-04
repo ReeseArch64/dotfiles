@@ -23,16 +23,13 @@ func TestPreinstalledAppsMenu(t *testing.T) {
 		menu.screen, menu.osID = screenPrograms, tt.osID
 		items := menu.items()
 		index := slices.IndexFunc(items, func(item menuItem) bool { return item.goTo == screenPreinstalled })
-		if index < 0 {
-			t.Fatal("submenu Aplicativos pré-instalados ausente")
-		}
-		entry := items[index]
-		if entry.goTo != screenPreinstalled || entry.disabled == tt.allowed {
-			t.Fatalf("submenu no perfil %s/%s: %+v", tt.hostname, tt.osID, entry)
+		if (index >= 0) != tt.allowed {
+			t.Fatalf("submenu no perfil %s/%s: %v", tt.hostname, tt.osID, items)
 		}
 		if !tt.allowed {
 			continue
 		}
+		entry := items[index]
 		next, _ := menu.selectItem(entry)
 		page := next.(model)
 		if !page.items()[0].disabled {

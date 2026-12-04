@@ -13,27 +13,6 @@ const homeProdSSHKeyName = "id_homeprod"
 
 var homeProdTerminalPackages = []string{"bat", "jq", "ripgrep", "fd", "fzf", "ncdu", "eza", "btop", "tmux", "tree"}
 
-func homeProdMenuItem(page screen, item menuItem) bool {
-	if item.action == "" {
-		switch item.goTo {
-		case screenSystem, screenFish, screenFastfetch, screenPrograms, screenEssentials,
-			screenTerminalTools, screenProgramming, screenGit, screenMise, screenMiseLogins, screenDocker:
-			return true
-		}
-		_, login := miseLoginForScreen(item.goTo)
-		return page == screenMiseLogins && login
-	}
-	switch item.action {
-	case "essential-tools", "terminal-tools", "setup-git", "setup-mise",
-		"setup-fish", "setup-fastfetch", "setup-docker":
-		return true
-	case "generate":
-		return page == screenSSH
-	}
-	login, ok := miseLoginForScreen(page)
-	return ok && item.action == "mise-login-"+login.argv[0]
-}
-
 func runHomeProdTools(c *sshConsole, action string) error {
 	if os.Geteuid() == 0 {
 		return errors.New("execute a ação no HomeProd como usuário normal")

@@ -1,0 +1,24 @@
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
+    command: ["tunnel", "--no-autoupdate", "run", "--token-file", "/run/secrets/cloudflared_token"]
+    user: "@UID@:@GID@"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    secrets: [cloudflared_token]
+    networks: [admin, dokploy]
+    logging: {driver: local}
+
+networks:
+  admin:
+    external: true
+    name: homeploy-admin
+  dokploy:
+    external: true
+    name: dokploy-network
+
+secrets:
+  cloudflared_token:
+    file: ./cloudflared.token

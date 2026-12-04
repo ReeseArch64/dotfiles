@@ -10,13 +10,13 @@ import (
 	"strings"
 )
 
-func homeProdFirewallSession(connection string) (homelabConnection, error) {
+func vpsFirewallSession(connection string) (homelabConnection, error) {
 	remote, err := parseHomelabConnection(connection)
 	if err != nil {
 		return remote, err
 	}
 	if remote.port == "" {
-		return remote, errors.New("execute o firewall do HomeProd a partir de uma sessão SSH na VPS")
+		return remote, errors.New("execute o firewall a partir de uma sessão SSH na VPS")
 	}
 	port, _ := strconv.Atoi(remote.port)
 	remote.port = strconv.Itoa(port)
@@ -24,7 +24,11 @@ func homeProdFirewallSession(connection string) (homelabConnection, error) {
 }
 
 func configureHomeProdFirewall(c *sshConsole, connection, osID string) error {
-	remote, err := homeProdFirewallSession(connection)
+	return configureVPSFirewall(c, connection, osID, "homeprod")
+}
+
+func configureVPSFirewall(c *sshConsole, connection, osID, profileID string) error {
+	remote, err := vpsFirewallSession(connection)
 	if err != nil {
 		return err
 	}
@@ -37,11 +41,11 @@ func configureHomeProdFirewall(c *sshConsole, connection, osID string) error {
 	if err := c.ensureServerPackages(osID, "ufw", "ufw"); err != nil {
 		return err
 	}
-	return c.serverPrivileged("homeprod", "apply-firewall")
+	return c.serverPrivileged(profileID, "apply-firewall")
 }
 
-func applyHomeProdFirewall(ctx context.Context, username, connection string) error {
-	remote, err := homeProdFirewallSession(connection)
+func applyVPSFirewall(ctx context.Context, username, connection string) error {
+	remote, err := vpsFirewallSession(connection)
 	if err != nil {
 		return err
 	}
@@ -58,7 +62,7 @@ func applyHomeProdFirewall(ctx context.Context, username, connection string) err
 		return err
 	}
 	if err := verifyServerSSH(effective, username); err != nil {
-		return fmt.Errorf("configure primeiro o SSH por chave no HomeProd: %w", err)
+		return fmt.Errorf("configure primeiro o SSH por chave na VPS: %w", err)
 	}
 	// SSH_CONNECTION informa a porta em uso inclusive quando ssh.socket a define.
 	if !probeSSHAddress(remote.server, remote.port) {
@@ -121,7 +125,7 @@ func (f firewall) applyHomeProd(port string) error {
 		return err
 	}
 	if ufwSetting(files[0].data, "IPV6") != "yes" {
-		return errors.New("habilite IPV6=yes em /etc/default/ufw para aplicar o firewall do HomeProd em IPv4 e IPv6")
+		return errors.New("habilite IPV6=yes em /etc/default/ufw para aplicar o firewall da VPS em IPv4 e IPv6")
 	}
 	run := func(args ...string) error {
 		_, err := f.commands.capture("", args...)

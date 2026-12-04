@@ -11,7 +11,7 @@ import (
 )
 
 func TestDistroboxSandboxMenu(t *testing.T) {
-	menu := newMenu("desktop")
+	menu := newMenuForOS("desktop", "cachyos")
 	menu.screen = screenDocker
 	sandbox := menu.items()[1]
 	command, err := actionCommand(sandbox.action, sandbox.title)

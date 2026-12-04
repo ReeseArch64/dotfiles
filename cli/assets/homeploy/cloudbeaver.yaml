@@ -1,0 +1,21 @@
+services:
+  cloudbeaver:
+    image: dbeaver/cloudbeaver:latest@sha256:a5a7db2e9c0b7c657a148d97af1db8391f741124759278d8602f8ba4f4b636a0
+    restart: unless-stopped
+    volumes:
+      - workspace:/opt/cloudbeaver/workspace
+    networks: [data, admin, egress]
+    security_opt: [no-new-privileges:true]
+    logging: {driver: local}
+
+networks:
+  egress: {} # Saída para baixar drivers JDBC, sem publicar portas.
+  data:
+    external: true
+    name: homeploy-data
+  admin:
+    external: true
+    name: homeploy-admin
+
+volumes:
+  workspace:

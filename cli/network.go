@@ -265,14 +265,20 @@ func (c *sshConsole) firewall() error {
 }
 
 func (p profile) menuAction(action string) string {
+	if p.prefix == "homeploy" {
+		switch action {
+		case "configure":
+			return "homeploy-ssh"
+		case "firewall", "setup-fish", "setup-fastfetch":
+			return "homeploy-" + strings.TrimPrefix(action, "setup-")
+		}
+	}
 	if p.prefix == "homeprod" {
 		switch action {
 		case "configure":
 			return "homeprod-ssh"
 		case "firewall":
 			return "homeprod-firewall"
-		case "essential-tools":
-			return "homeprod-packages"
 		case "setup-swap":
 			return "homeprod-swap"
 		case "generate", "setup-fish", "setup-fastfetch", "terminal-tools", "setup-docker", "enable-docker", "setup-kuma", "setup-portainer":
@@ -299,13 +305,14 @@ func (p profile) menuAction(action string) string {
 }
 
 func actionArgs(action string) []string {
+	if server, command, ok := strings.Cut(action, "-"); ok {
+		switch server {
+		case "homeprod", "homelab", "homeploy":
+			return []string{"--" + server, command}
+		}
+	}
 	args := []string{"--network", action}
 	switch action {
-	case "homeprod-ssh", "homeprod-firewall", "homeprod-packages", "homeprod-user", "homeprod-generate",
-		"homeprod-setup-fish", "homeprod-setup-fastfetch", "homeprod-terminal-tools", "homeprod-setup-docker", "homeprod-enable-docker", "homeprod-setup-kuma", "homeprod-setup-portainer", "homeprod-swap":
-		args = []string{"--homeprod", strings.TrimPrefix(action, "homeprod-")}
-	case "homelab-ssh", "homelab-firewall", "homelab-casaos", "homelab-dns", "homelab-swap", "homelab-fish", "homelab-fastfetch", "homelab-tools":
-		args = []string{"--homelab", strings.TrimPrefix(action, "homelab-")}
 	case "cursor":
 		args = []string{"--cursor"}
 	case "wallpapers":

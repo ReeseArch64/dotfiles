@@ -40,7 +40,7 @@ type networkStatus struct {
 	loaded, sshReady          bool
 	sshInstalled, sshActive   bool
 	sshEnabled, socketActive  bool
-	socketEnabled, homeprod   bool
+	socketEnabled, vps        bool
 	serverOS                  string
 	ufwInstalled, ufwEnabled  bool
 	ufwActive                 bool
@@ -130,7 +130,7 @@ func readNetworkStatus(p profile, osID string) networkStatus {
 	_, ufwErr := exec.LookPath("ufw")
 	s := networkStatus{
 		loaded:       true,
-		homeprod:     p.prefix == "homeprod",
+		vps:          p.isVPS(),
 		sshInstalled: sshErr == nil,
 		ufwInstalled: ufwErr == nil,
 		address:      "nenhuma interface de rede ativa",
@@ -139,7 +139,7 @@ func readNetworkStatus(p profile, osID string) networkStatus {
 	if p.isServer() {
 		s.serverOS = osID
 	}
-	if s.homeprod {
+	if s.vps {
 		s.address = "use uma sessão SSH na VPS"
 		if remote, err := parseHomelabConnection(os.Getenv("SSH_CONNECTION")); err == nil && remote.server != "" {
 			s.address = remote.server
@@ -275,7 +275,7 @@ func (s networkStatus) sshRows() []cardRow {
 
 func (s networkStatus) firewallRows(compact bool) []cardRow {
 	scope := cardRow{colDim, "LAN", s.lan}
-	if s.homeprod {
+	if s.vps {
 		scope = cardRow{colDim, "VPS", "política do perfil: apenas SSH de entrada"}
 	}
 	if !s.ufwInstalled {
@@ -296,7 +296,7 @@ func (s networkStatus) firewallRows(compact bool) []cardRow {
 	if s.rulesErr != nil {
 		return append(rows, cardRow{colWarn, "Regras", "sem permissão para ler as regras salvas do UFW"}, scope)
 	}
-	if s.port != "" && !s.homeprod {
+	if s.port != "" && !s.vps {
 		if slices.ContainsFunc(s.rules, func(rule ufwRule) bool { return rule.dport == s.port && rule.comment == ufwSSHAllow }) {
 			rows = append(rows, cardRow{colOK, "SSH", "porta " + s.port + " liberada na LAN"})
 		} else {

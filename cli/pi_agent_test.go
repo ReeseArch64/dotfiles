@@ -14,38 +14,24 @@ import (
 
 func TestPiAgentMenu(t *testing.T) {
 	for _, hostname := range []string{"desktop", "laptop", "homelab", "homeprod"} {
-		menu := newMenu(hostname)
+		menu := newMenuForOS(hostname, "cachyos")
 		isWorkstation := menu.profile.sshKeyName() != ""
-		if item := menu.items()[4]; item.goTo != screenAIAgents || item.disabled == isWorkstation {
-			t.Fatalf("Agentes de IA em %s: %+v", hostname, item)
+		if _, found := findMenuLink(menu, screenAIAgents); found != isWorkstation {
+			t.Fatalf("Agentes de IA em %s: %v", hostname, menu.items())
 		}
 		if !isWorkstation {
 			continue
 		}
-		next, _ := menu.handleKey("5")
-		group := next.(model)
+		group := openMenu(t, menu, screenAIAgents)
 		items := group.items()
-		if len(items) != 2 || items[1].disabled != (hostname == "laptop") || items[1].title != "Configurar Ollama (AMD)" {
-			t.Fatalf("opção do Ollama em %s: %v", hostname, items)
-		}
-		ollama := items[1]
-		if ollama.disabled {
-			next, run := group.handleKey("2")
-			if next.(model).screen != screenAIAgents || run != nil {
-				t.Fatal("Ollama bloqueado iniciou uma ação")
+		if hostname == "desktop" {
+			if len(items) != 2 || items[1].disabled || items[1].action != "setup-ollama" {
+				t.Fatalf("opção do Ollama no Desktop: %v", items)
 			}
-		} else {
-			command, err := actionCommand(ollama.action, ollama.title)
-			if err != nil || !slices.Equal(command.Args[1:], []string{"--packages", "setup-ollama"}) {
-				t.Fatalf("ação do Ollama: %v, %v", command, err)
-			}
+		} else if len(items) != 1 {
+			t.Fatalf("Ollama deveria estar oculto no Laptop: %v", items)
 		}
-		next, _ = group.handleKey("1")
-		page := next.(model)
-		if group.screen != screenAIAgents || page.screen != screenPiAgent {
-			t.Fatalf("navegação para Pi Agent em %s", hostname)
-		}
-		item := page.items()[0]
+		item := openMenu(t, group, screenPiAgent).items()[0]
 		command, err := actionCommand(item.action, item.title)
 		if item.disabled || err != nil || !slices.Equal(command.Args[1:], []string{"--setup-pi-agent"}) {
 			t.Fatalf("ação do Pi Agent: %v, %v", command, err)

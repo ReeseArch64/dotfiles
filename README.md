@@ -7,11 +7,12 @@ A CLI identifica a máquina pelo hostname e mostra o ambiente e o autor no menu.
 | `desktop` | CachyOS · Niri · Noctalia Shell | `~/.ssh/id_desktop` |
 | `laptop` | CachyOS · Niri · Noctalia Shell | `~/.ssh/id_laptop` |
 | `homelab` | Ubuntu | |
-| `homeprod` | Arch Linux (VPS) | `~/.ssh/id_homeprod` (saída) |
+| `homeprod` | Arch Linux (VPS); SSH, firewall e swap também em Ubuntu | `~/.ssh/id_homeprod` (saída no Arch) |
+| `homeploy` | Ubuntu (VPS de deploy) | Chaves autorizadas do administrador |
 
 O identificador pode aparecer como parte do hostname separada por hífen, como em `desktop-alan`. A CLI ignora maiúsculas e minúsculas. Nomes sem identificador ou com mais de um perfil aparecem como **Sem suporte**.
 
-Todos os perfis exibem os mesmos menus, opções e atalhos, na mesma ordem. Opções indisponíveis no perfil ou sistema aparecem em cinza e ficam desabilitadas. Quando o Homelab oferece uma ação compartilhada de SSH ou firewall, ela usa o procedimento do Ubuntu.
+A CLI oculta ações incompatíveis e seções vazias. Os atalhos numéricos acompanham os itens visíveis. Uma ação compatível com dependência pendente ainda pode aparecer desabilitada com a explicação. Os perfis Desktop/Laptop usam o conjunto de ferramentas Pacman em CachyOS/Arch; operações específicas do CachyOS, como migração de pastas e remoção de aplicativos pré-instalados, não aparecem no Arch.
 
 A CLI mostra o progresso, os resultados e os requisitos dentro dos menus. Ações que removem dados, movem pastas ou podem interromper o acesso pedem confirmação em um diálogo com **Cancelar** pré-selecionado. Use as setas e Enter para escolher. `sudo`, gerenciadores de pacotes, passphrases e logins externos ainda podem abrir seus próprios prompts no terminal.
 
@@ -54,13 +55,17 @@ Mantenha a sessão original aberta e o console do provedor disponível. Teste um
 No HomeProd com Arch, execute as demais ações como `alsgy`:
 
 - **Sistema Operacional → Fish e Fastfetch:** aplica modelos para SSH. O Fish só exibe a saudação em sessões interativas e ativa o Mise se estiver instalado. O Fastfetch usa o Chafa externo para renderizar `~/.face` tanto na saudação quanto no comando manual, sem precisar do ImageMagick. Após atualizar a CLI, reaplique as duas ações para atualizar as configurações ativas.
-- **Programas → Ferramentas Essenciais e Ferramentas de Terminal:** a primeira ação é a mesma de **Preparar VPS → Instalar pacotes básicos**. A segunda instala `bat`, `jq`, `ripgrep`, `fd`, `fzf`, `ncdu`, `eza`, `btop`, `tmux` e `tree` pelo Pacman, sem AUR ou ferramentas gráficas.
+- **Sistema Operacional → Servidor → Preparar VPS:** instala os pacotes básicos e oferece a preparação da conta administrativa. **Programas → Ferramentas de Terminal** instala `bat`, `jq`, `ripgrep`, `fd`, `fzf`, `ncdu`, `eza`, `btop`, `tmux` e `tree` pelo Pacman, sem AUR ou ferramentas gráficas.
 - **Programação → Git, Mise e Login das CLIs:** usa `dev@reesearch64.com` no Git e preserva o nome e a assinatura existentes; instala a configuração completa do Mise e habilita os logins individuais. Os logins que oferecem modo remoto usam código de dispositivo ou link no computador local. Outros serviços podem exigir token ou configuração adicional; nenhum login é iniciado automaticamente na instalação.
 - **Programação → Docker → Configurar Docker:** no HomeProd com Arch, instala Docker, Compose, Buildx e LazyDocker e configura `127.0.0.1` como endereço padrão de publicação. Após confirmação, cria o grupo `docker` se necessário, inicia `docker.service`, habilita-o no boot e adiciona o administrador atual ao grupo, que concede acesso equivalente a root. Abra uma nova sessão SSH para usar `docker` e `lazydocker` sem `sudo`. Se o daemon já estiver ativo ou habilitado e precisar de mudanças no `daemon.json`, a CLI pede revisão em vez de sobrescrever o arquivo. Revise as portas de contêineres existentes, pois eles podem voltar a rodar; o padrão `127.0.0.1` não impede publicações explícitas em outros endereços.
 - **Programação → Docker → Iniciar e habilitar Docker:** repara a ativação no boot e o acesso pelo grupo `docker` sem reinstalar os pacotes nem reescrever a configuração. Se o Arch foi atualizado e os módulos do kernel em execução não existem mais, reinicie a VPS no kernel instalado antes de iniciar o Docker. Nenhuma das ações instala stacks, edita regras do UFW ou configura Cloudflare Tunnel.
 - **Programação → Docker → Subir Uptime Kuma e Cloudflare Tunnel:** [inicia a stack privada com o túnel existente](arch/homeprod/uptime-kuma/README.md), sem copiar arquivos ou trocar de diretório. O painel fica protegido pelo Cloudflare Access e os contêineres podem ser geridos pelo LazyDocker.
 - **Programação → Docker → Subir Portainer e Cloudflare Tunnel:** [inicia o painel privado de administração do Docker](arch/homeprod/portainer/README.md) em `portainer.reesearch64.com`, protegido pelo Cloudflare Access.
 - [Excalidraw](arch/homeprod/excalidraw/README.md): editor em `excalidraw.reesearch64.com`, no mesmo túnel do Kuma, sem publicar portas.
+
+## HomePloy (Ubuntu)
+
+O perfil `homeploy` agrupa Segurança, Sistema, Infraestrutura de deploy e Serviços. Veja o [guia de instalação e operação](ubuntu/homeploy/README.md) e o [plano de migração e recuperação](ubuntu/homeploy/MIGRACAO.md). Os menus incompatíveis ficam ocultos; dependências pendentes de ações compatíveis continuam visíveis com o motivo do bloqueio.
 
 ## Homelab
 

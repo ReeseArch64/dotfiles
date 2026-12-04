@@ -19,17 +19,14 @@ func TestMiseLoginMenus(t *testing.T) {
 		menu.screen = screenProgramming
 		items := menu.items()
 		index := slices.IndexFunc(items, func(item menuItem) bool { return item.goTo == screenMiseLogins })
-		if index < 0 {
-			t.Fatalf("submenu de login ausente para %s", hostname)
-		}
-		entry := items[index]
 		supported := hostname == "desktop" || hostname == "laptop" || hostname == "homeprod"
-		if entry.disabled == supported {
-			t.Fatalf("submenu de login para %s: %+v", hostname, entry)
+		if (index >= 0) != supported {
+			t.Fatalf("submenu de login incompatível em %s: %v", hostname, items)
 		}
 		if !supported {
 			continue
 		}
+		entry := items[index]
 		next, _ := menu.selectItem(entry)
 		list := next.(model)
 		want := []string{"AWS", "Google Cloud", "Azure", "Railway", "GitHub", "GitLab", "Heroku", "Render", "Sentry", "Maple", "Axiom", "Linear", "Firebase", "Cloudflare CLI", "Cloudflare Wrangler", "Vercel", "Neon", "Expo (EAS)", "Claude Code", "Codex", "GitHub Copilot CLI", "Gemini CLI", "Antigravity CLI", "npm"}

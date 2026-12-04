@@ -1,0 +1,20 @@
+services:
+  mailpit:
+    image: axllent/mailpit:latest@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    restart: unless-stopped
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: '1000'
+    volumes:
+      - data:/data
+    networks: [mail]
+    security_opt: [no-new-privileges:true]
+    logging: {driver: local}
+
+networks:
+  mail:
+    external: true
+    name: homeploy-mail
+
+volumes:
+  data:
