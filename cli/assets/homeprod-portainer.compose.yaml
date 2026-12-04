@@ -1,0 +1,37 @@
+name: homeprod-portainer
+
+services:
+  portainer:
+    image: portainer/portainer-ce:2.45.4@sha256:18616fff2998f8ca0e8ebe7f028658ae1682859cf43f212f81a849c1093ad639
+    command: ["--trusted-origins", "https://portainer.reesearch64.com"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer-data:/data
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: local
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
+    command: ["tunnel", "--no-autoupdate", "run", "--token-file", "/run/secrets/cloudflared_token"]
+    user: "@UID@:@GID@"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    secrets:
+      - cloudflared_token
+    logging:
+      driver: local
+
+volumes:
+  portainer-data:
+
+secrets:
+  cloudflared_token:
+    file: ./cloudflared.token

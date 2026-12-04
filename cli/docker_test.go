@@ -26,7 +26,7 @@ func TestDockerMenu(t *testing.T) {
 			next, refresh := m.handleKey("3")
 			docker := next.(model)
 			items := docker.items()
-			if docker.screen != screenDocker || refresh == nil || len(items) != 4 || items[0].disabled || !items[1].disabled || !items[2].disabled || !items[3].disabled ||
+			if docker.screen != screenDocker || refresh == nil || len(items) != 5 || items[0].disabled || !items[1].disabled || !items[2].disabled || !items[3].disabled || !items[4].disabled ||
 				!slices.Equal(actionArgs(docker.profile.menuAction(items[0].action)), []string{"--homeprod", "setup-docker"}) {
 				t.Fatalf("menu Docker da VPS: %v", items)
 			}
@@ -41,13 +41,18 @@ func TestDockerMenu(t *testing.T) {
 				t.Fatalf("ação de ativação do Docker: %v, %v", item, args)
 			}
 			docker.docker.active = true
-			if !docker.items()[3].disabled {
+			if items := docker.items(); !items[3].disabled || !items[4].disabled {
 				t.Fatal("não pode subir a stack sem Docker Compose")
 			}
 			docker.docker.missing = nil
 			kuma := docker.items()[3]
 			if kuma.disabled || !slices.Equal(actionArgs(docker.profile.menuAction(kuma.action)), []string{"--homeprod", "setup-kuma"}) {
 				t.Fatalf("ação do Uptime Kuma: %v", kuma)
+			}
+			portainer := docker.items()[4]
+			args = actionArgs(docker.profile.menuAction(portainer.action))
+			if portainer.disabled || !slices.Equal(args, []string{"--homeprod", "setup-portainer"}) || consoleActionForArgs(args) == nil {
+				t.Fatalf("ação do Portainer: %v, %v", portainer, args)
 			}
 			docker.docker.missing = []string{"docker-compose"}
 			view := docker.View()

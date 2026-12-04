@@ -176,7 +176,7 @@ func (m model) menuItemAvailable(item menuItem) bool {
 	switch {
 	case item.quit:
 		return true
-	case item.goTo == screenVPSSetup || item.action == "homeprod-packages" || item.action == "homeprod-user" || item.action == "enable-docker" || item.action == "setup-kuma":
+	case item.goTo == screenVPSSetup || item.action == "homeprod-packages" || item.action == "homeprod-user" || item.action == "enable-docker" || item.action == "setup-kuma" || item.action == "setup-portainer":
 		return m.profile.isHomeProdArch(m.osID)
 	case item.goTo == screenCasaOS || item.action == "homelab-casaos":
 		return homelab
@@ -267,6 +267,7 @@ func screenItems(page screen, device profile) []menuItem {
 			{title: "Ambiente Sandbox", desc: "Criar um Distrobox Arch Linux com Docker", action: "setup-distrobox"},
 			{title: "Iniciar e habilitar Docker", desc: "Ativar o serviço no boot e restaurar acesso ao grupo docker", action: "enable-docker"},
 			{title: "Subir Uptime Kuma e Cloudflare Tunnel", desc: "Iniciar a stack privada com o túnel já configurado", action: "setup-kuma"},
+			{title: "Subir Portainer e Cloudflare Tunnel", desc: "Iniciar o painel privado de administração do Docker", action: "setup-portainer"},
 		}
 	case screenFish:
 		return []menuItem{{title: "Configurar Fish", desc: "Instalar as dependências e aplicar o config.fish", action: "setup-fish"}}

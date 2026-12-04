@@ -77,7 +77,7 @@ func (m model) dependencyBlock(item menuItem) string {
 			}
 		}
 	}
-	if item.action == "setup-kuma" && m.profile.isHomeProdArch(m.osID) {
+	if (item.action == "setup-kuma" || item.action == "setup-portainer") && m.profile.isHomeProdArch(m.osID) {
 		if !m.docker.loaded {
 			return "Verificando requisitos…"
 		}

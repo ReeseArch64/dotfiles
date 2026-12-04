@@ -22,10 +22,10 @@ const homeProdKumaURL = "https://uptime.reesearch64.com/"
 //go:embed assets/homeprod-kuma.compose.yaml
 var homeProdKumaCompose string
 
-var homeProdKumaTokenPattern = regexp.MustCompile(`^[A-Za-z0-9_+/-]+={0,2}$`)
+var cloudflareTunnelTokenPattern = regexp.MustCompile(`^[A-Za-z0-9_+/-]+={0,2}$`)
 
-func validKumaTunnelToken(data []byte) bool {
-	return len(data) >= 80 && len(data) <= 8192 && homeProdKumaTokenPattern.Match(data)
+func validTunnelToken(data []byte) bool {
+	return len(data) >= 80 && len(data) <= 8192 && cloudflareTunnelTokenPattern.Match(data)
 }
 
 func setupHomeProdKuma(c *sshConsole) error {
@@ -42,7 +42,7 @@ func setupHomeProdKuma(c *sshConsole) error {
 		return err
 	}
 	defer unlock()
-	return configureHomeProdKuma(c, dir, checkHomeProdKumaAccess, c.readKumaTunnelToken)
+	return configureHomeProdKuma(c, dir, checkHomeProdKumaAccess, c.readTunnelToken)
 }
 
 func configureHomeProdKuma(c *sshConsole, dir string, checkAccess func() error, readToken func() ([]byte, error)) error {
@@ -51,15 +51,9 @@ func configureHomeProdKuma(c *sshConsole, dir string, checkAccess func() error, 
 	if err := c.confirm("Subir ou atualizar a stack privada do Uptime Kuma?"); err != nil {
 		return err
 	}
-	// Target the local daemon even if a remote Docker context is configured.
-	docker := []string{"env", "-u", "DOCKER_CONTEXT", "docker", "--host", "unix:///var/run/docker.sock"}
-	version, err := c.commands.capture("", append(docker, "version", "--format", "{{.Server.Version}}")...)
+	docker, err := homeProdLoopbackDocker(c)
 	if err != nil {
-		return fmt.Errorf("acessar o Docker local (confira o serviço e reconecte por SSH após entrar no grupo docker): %w", err)
-	}
-	major, _, _ := strings.Cut(strings.TrimSpace(version), ".")
-	if n, err := strconv.Atoi(major); err != nil || n < 28 {
-		return errors.New("Uptime Kuma requer Docker Engine 28 ou mais novo para publicar somente em loopback")
+		return err
 	}
 	if err := checkAccess(); err != nil {
 		return err
@@ -67,43 +61,69 @@ func configureHomeProdKuma(c *sshConsole, dir string, checkAccess func() error, 
 	if err := privateBackupDirectory(dir); err != nil {
 		return fmt.Errorf("preparar diretório privado do Uptime Kuma: %w", err)
 	}
-	if err := ensureKumaTunnelToken(dir, c.home, readToken); err != nil {
+	legacy := filepath.Join(c.home, "services", "homeprod-kuma", "secrets", "cloudflared.token")
+	if err := ensureTunnelToken(dir, legacy, readToken); err != nil {
 		return err
 	}
-	compose := strings.NewReplacer("@UID@", strconv.Itoa(os.Geteuid()), "@GID@", strconv.Itoa(os.Getegid())).Replace(homeProdKumaCompose)
-	args := append(docker, "compose", "--project-name", "homeprod-kuma", "--project-directory", dir, "--env-file", "/dev/null", "-f", "-")
+	if err := startHomeProdTunnelStack(c, docker, dir, "homeprod-kuma", homeProdKumaCompose); err != nil {
+		return err
+	}
+	fmt.Fprintln(c.output, "Abra", homeProdKumaURL, "pelo Cloudflare Access. Para gerir os contêineres via SSH, use lazydocker.")
+	return nil
+}
+
+func homeProdLoopbackDocker(c *sshConsole) ([]string, error) {
+	// Target the local daemon even if a remote Docker context is configured.
+	docker := []string{"env", "-u", "DOCKER_CONTEXT", "docker", "--host", "unix:///var/run/docker.sock"}
+	version, err := c.commands.capture("", append(docker, "version", "--format", "{{.Server.Version}}")...)
+	if err != nil {
+		return nil, fmt.Errorf("acessar o Docker local (confira o serviço e reconecte por SSH após entrar no grupo docker): %w", err)
+	}
+	major, _, _ := strings.Cut(strings.TrimSpace(version), ".")
+	if n, err := strconv.Atoi(major); err != nil || n < 28 {
+		return nil, errors.New("Docker Engine 28 ou mais novo é necessário para publicar somente em loopback")
+	}
+	return docker, nil
+}
+
+func startHomeProdTunnelStack(c *sshConsole, docker []string, dir, project, template string) error {
+	compose := strings.NewReplacer("@UID@", strconv.Itoa(os.Geteuid()), "@GID@", strconv.Itoa(os.Getegid())).Replace(template)
+	args := append(docker, "compose", "--project-name", project, "--project-directory", dir, "--env-file", "/dev/null", "-f", "-")
 	if _, err := c.commands.capture(compose, append(args, "config", "--quiet")...); err != nil {
-		return fmt.Errorf("validar Docker Compose do Kuma: %w", err)
+		return fmt.Errorf("validar Docker Compose de %s: %w", project, err)
 	}
 	if _, err := c.commands.capture(compose, append(args, "up", "-d")...); err != nil {
-		return fmt.Errorf("subir Uptime Kuma e conector: %w", err)
+		return fmt.Errorf("subir %s e conector: %w", project, err)
 	}
 	status, err := c.commands.capture(compose, append(args, "ps")...)
 	if err != nil {
 		return fmt.Errorf("stack iniciada, mas não foi possível consultar o estado dos contêineres: %w", err)
 	}
 	fmt.Fprintln(c.output, strings.TrimSpace(status))
-	fmt.Fprintln(c.output, "Abra", homeProdKumaURL, "pelo Cloudflare Access. Para gerir os contêineres via SSH, use lazydocker.")
 	return nil
 }
 
 func checkHomeProdKumaAccess() error {
+	return checkHomeProdAccess(homeProdKumaURL, "Uptime Kuma", cloudflareAccessRedirect)
+}
+
+func checkHomeProdAccess(url, app string, isAccessRedirect func(*http.Response) bool) error {
 	client := http.Client{
 		Timeout:       8 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
-	response, err := client.Get(homeProdKumaURL)
+	response, err := client.Get(url)
 	if err != nil {
 		return fmt.Errorf("verificar o Cloudflare Access antes de iniciar a stack: %w", err)
 	}
 	defer response.Body.Close()
-	if !kumaAccessRedirect(response) {
-		return errors.New("o endereço do Kuma não redireciona para o Cloudflare Access; confirme DNS e a política privada antes de iniciar")
+	if !isAccessRedirect(response) {
+		return fmt.Errorf("o endereço de %s não redireciona para o Cloudflare Access esperado; confirme DNS e a política privada antes de iniciar", app)
 	}
 	return nil
 }
 
-func kumaAccessRedirect(response *http.Response) bool {
+func cloudflareAccessRedirect(response *http.Response) bool {
 	location, err := response.Location()
 	return err == nil && response.StatusCode >= 300 && response.StatusCode < 400 &&
 		location.Scheme == "https" && location.User == nil &&
@@ -112,9 +132,9 @@ func kumaAccessRedirect(response *http.Response) bool {
 		strings.HasPrefix(location.Path, "/cdn-cgi/access/login/")
 }
 
-func ensureKumaTunnelToken(dir, home string, readToken func() ([]byte, error)) error {
+func ensureTunnelToken(dir, legacy string, readToken func() ([]byte, error)) error {
 	path := filepath.Join(dir, "cloudflared.token")
-	data, err := readPrivateKumaToken(path)
+	data, err := readPrivateTunnelToken(path)
 	if err == nil {
 		clear(data)
 		return nil
@@ -122,9 +142,9 @@ func ensureKumaTunnelToken(dir, home string, readToken func() ([]byte, error)) e
 	if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	// Reuse the token of the previously staged stack without modifying its files.
-	legacy := filepath.Join(home, "services", "homeprod-kuma", "secrets", "cloudflared.token")
-	data, err = readPrivateKumaToken(legacy)
+	if legacy != "" {
+		data, err = readPrivateTunnelToken(legacy)
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		data, err = readToken()
 	}
@@ -132,13 +152,13 @@ func ensureKumaTunnelToken(dir, home string, readToken func() ([]byte, error)) e
 	if err != nil {
 		return err
 	}
-	if !validKumaTunnelToken(bytes.TrimSpace(data)) {
+	if !validTunnelToken(bytes.TrimSpace(data)) {
 		return errors.New("token do Cloudflare Tunnel inválido; informe somente o token do conector")
 	}
 	return writeConfigAtomic(path, bytes.TrimSpace(data), 0600)
 }
 
-func readPrivateKumaToken(path string) ([]byte, error) {
+func readPrivateTunnelToken(path string) ([]byte, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
 		return nil, err
@@ -147,14 +167,14 @@ func readPrivateKumaToken(path string) ([]byte, error) {
 		return nil, fmt.Errorf("o token precisa ser um arquivo privado do usuário atual (modo 0600): %s", path)
 	}
 	data, err := os.ReadFile(path)
-	if err == nil && !validKumaTunnelToken(bytes.TrimSpace(data)) {
+	if err == nil && !validTunnelToken(bytes.TrimSpace(data)) {
 		clear(data)
 		return nil, errors.New("token do Cloudflare Tunnel salvo em formato inválido")
 	}
 	return data, err
 }
 
-func (c *sshConsole) readKumaTunnelToken() ([]byte, error) {
+func (c *sshConsole) readTunnelToken() ([]byte, error) {
 	var data []byte
 	read := func() error {
 		tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)

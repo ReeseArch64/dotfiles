@@ -121,7 +121,7 @@ func TestKumaTokenRejectsPublicFileAndSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range []string{public, link} {
-		if _, err := readPrivateKumaToken(path); err == nil {
+		if _, err := readPrivateTunnelToken(path); err == nil {
 			t.Errorf("token inseguro aceito: %s", path)
 		}
 	}
@@ -140,7 +140,7 @@ func TestKumaAccessRedirectRequiresCloudflareLogin(t *testing.T) {
 		{200, "https://team.cloudflareaccess.com/cdn-cgi/access/login/", false},
 	} {
 		response := &http.Response{StatusCode: tt.status, Header: http.Header{"Location": {tt.url}}}
-		if kumaAccessRedirect(response) != tt.ok {
+		if cloudflareAccessRedirect(response) != tt.ok {
 			t.Errorf("redirecionamento %v com status %d", tt.url, tt.status)
 		}
 	}
