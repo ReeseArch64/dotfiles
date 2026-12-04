@@ -19,3 +19,5 @@ networks:
 
 volumes:
   workspace:
+    external: true
+    name: homeploy-cloudbeaver_workspace

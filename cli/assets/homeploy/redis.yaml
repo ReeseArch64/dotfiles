@@ -2,7 +2,8 @@ services:
   redis:
     image: redis:8-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
     restart: unless-stopped
-    env_file: ./credentials.env
+    environment:
+      REDIS_PASSWORD: '${REDIS_PASSWORD:?Configure REDIS_PASSWORD no Dokploy}'
     command:
       - sh
       - -ec
@@ -27,3 +28,5 @@ networks:
 
 volumes:
   data:
+    external: true
+    name: homeploy-redis_data

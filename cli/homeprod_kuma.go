@@ -65,6 +65,9 @@ func configureHomeProdKuma(c *sshConsole, dir string, checkAccess func() error, 
 	if err := ensureTunnelToken(dir, legacy, readToken); err != nil {
 		return err
 	}
+	if err := ensureHomeProdN8nIngress(c.commands, docker); err != nil {
+		return err
+	}
 	if err := startComposeProject(c, docker, dir, "homeprod-kuma", homeProdKumaCompose); err != nil {
 		return err
 	}
@@ -72,6 +75,24 @@ func configureHomeProdKuma(c *sshConsole, dir string, checkAccess func() error, 
 		return err
 	}
 	fmt.Fprintln(c.output, "Abra", homeProdKumaURL, "pelo Cloudflare Access. Para gerir os contêineres via SSH, use lazydocker.")
+	return nil
+}
+
+func ensureHomeProdN8nIngress(commands sshCommands, docker []string) error {
+	const name = "homeprod-n8n-ingress"
+	inspect := func() (string, error) {
+		return commands.capture("", append(docker, "network", "inspect", name, "--format", "{{.Driver}} {{.Scope}} {{.Internal}}")...)
+	}
+	properties, err := inspect()
+	if err != nil {
+		if _, err := commands.capture("", append(docker, "network", "create", "--driver", "bridge", name)...); err != nil {
+			return fmt.Errorf("criar rede privada do n8n: %w", err)
+		}
+		properties, err = inspect()
+	}
+	if err != nil || strings.TrimSpace(properties) != "bridge local false" {
+		return errors.New("a rede homeprod-n8n-ingress precisa ser uma bridge local com saída para a Internet")
+	}
 	return nil
 }
 
@@ -161,14 +182,18 @@ func readPrivateTunnelToken(path string) ([]byte, error) {
 }
 
 func (c *sshConsole) readTunnelToken() ([]byte, error) {
+	return c.readHidden("Token do Cloudflare Tunnel existente (entrada oculta): ")
+}
+
+func (c *sshConsole) readHidden(prompt string) ([]byte, error) {
 	var data []byte
 	read := func() error {
 		tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
 		if err != nil {
-			return errors.New("abra uma sessão SSH interativa para informar o token do Cloudflare Tunnel")
+			return errors.New("abra uma sessão SSH interativa para informar a credencial")
 		}
 		defer tty.Close()
-		fmt.Fprint(tty, "Token do Cloudflare Tunnel existente (entrada oculta): ")
+		fmt.Fprint(tty, prompt)
 		data, err = term.ReadPassword(tty.Fd())
 		fmt.Fprintln(tty)
 		return err

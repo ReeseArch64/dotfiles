@@ -61,6 +61,7 @@ func TestHomePloyServicesUseLocalSwarmAndPrivateCompose(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), service.id)
 			const tokenFixture = "fixture"
 			var calls, created []string
+			var registrations int
 			var tokenReads int
 			console := sshConsole{output: io.Discard, commands: sshCommands{capture: func(input string, args ...string) (string, error) {
 				prefix := homePloyDocker()
@@ -84,7 +85,7 @@ func TestHomePloyServicesUseLocalSwarmAndPrivateCompose(t *testing.T) {
 						return "", errors.New("rede inexistente")
 					}
 					return fmt.Sprintf(`{"Name":%q,"Driver":"overlay","Scope":"swarm","Attachable":true,"Internal":%t}`, name, name != "dokploy-network"), nil
-				case "volume":
+				case "ps", "volume":
 					return "", nil
 				case "compose":
 					if strings.Contains(input, "ports:") || strings.Contains(input, "@UID@") || strings.Contains(input, tokenFixture) || !slices.Contains(args, "homeploy-"+service.id) {
@@ -98,13 +99,27 @@ func TestHomePloyServicesUseLocalSwarmAndPrivateCompose(t *testing.T) {
 				}
 			}}}
 			readToken := func() ([]byte, error) { tokenReads++; return []byte(strings.Repeat(tokenFixture, 16)), nil }
+			register := func(template string, credentials []byte) error {
+				registrations++
+				if strings.Contains(template, "ports:") || !strings.Contains(template, "external: true") {
+					t.Fatal("Compose com porta pública ou sem redes e volumes externos")
+				}
+				if (len(credentials) != 0) != (len(service.passwords) != 0) {
+					t.Fatal("credencial inicial ausente ou inesperada")
+				}
+				return nil
+			}
 			for range 2 {
-				if err := configureHomePloyService(&console, service, dir, readToken); err != nil {
+				if err := configureHomePloyService(&console, service, dir, readToken, register); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if !slices.Equal(calls, []string{"config", "up", "ps", "config", "up", "ps"}) {
-				t.Fatalf("ordem: %v", calls)
+			if service.id == "cloudflared" {
+				if registrations != 0 || !slices.Equal(calls, []string{"config", "up", "ps", "config", "up", "ps"}) {
+					t.Fatalf("passos do conector: %v, cadastros: %d", calls, registrations)
+				}
+			} else if registrations != 2 || len(calls) != 0 {
+				t.Fatalf("serviço subiu fora do Dokploy: %v, cadastros: %d", calls, registrations)
 			}
 			if (service.id == "cloudflared" && tokenReads != 1) || (service.id != "cloudflared" && tokenReads != 0) {
 				t.Fatalf("leituras de token: %d", tokenReads)

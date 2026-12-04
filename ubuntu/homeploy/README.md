@@ -12,6 +12,8 @@ Use um hostname como `homeploy-alan`. Entre com um usuário administrador normal
 
 ## Serviços e rede
 
+As ações de serviço da CLI cadastram um **Docker Compose → Raw** no ambiente padrão do projeto **HomePloy Infrastructure**, via API local do Dokploy. Gere uma API key em **Settings → API Keys** e informe-a no prompt sem eco. A chave não é salva e o fluxo funciona mesmo após desabilitar a porta de administração `3000` no host. Revise e clique em **Deploy** no Dokploy. Os serviços, seus logs e seu ciclo de vida ficam no painel; repetir o cadastro não sobrescreve os ajustes existentes. **Cloudflared é a única exceção**: a CLI mantém seu Compose fora do Dokploy para que o acesso ao painel não dependa de um deploy do próprio painel.
+
 | Menu | Serviço | Endereço interno | Estado persistente |
 |---|---|---|---|
 | Bancos e mensageria | PostgreSQL 17 | `postgresql:5432` | `homeploy-postgresql_data` |
@@ -25,7 +27,7 @@ Os Compose, definidos em [`cli/assets/homeploy/`](../../cli/assets/homeploy/), n
 
 Inicialize o administrador do CloudBeaver pelo domínio já protegido antes de conectar aplicações de teste. O Mailpit usa `homeploy-mail`, rede separada: anexe somente aplicações de teste que podem compartilhar a mesma caixa. Não ative relay nem capture dados reais.
 
-As senhas administrativas iniciais são geradas separadamente e ficam em `~/.config/dotfiles/homeploy/<serviço>/credentials.env` (ou sob `$XDG_CONFIG_HOME`), com modo `0600`; `docker inspect` pode expô-las a administradores do Docker. Não use essas contas nos backends e não cole os arquivos em tickets ou Git. Mudar o arquivo depois da inicialização **não** muda senhas já gravadas nos bancos. A CLI não gera uma nova senha se encontrar o volume existente sem o arquivo original.
+As senhas administrativas iniciais são enviadas à aba **Environment** no Dokploy e guardadas localmente para restauração em `~/.config/dotfiles/homeploy/<serviço>/credentials.env` (ou sob `$XDG_CONFIG_HOME`), com modo `0600`; `docker inspect` pode expô-las a administradores do Docker. Não use essas contas nos backends e não cole os arquivos em tickets ou Git. Mudar o arquivo depois da inicialização **não** muda senhas já gravadas nos bancos. A CLI não gera uma nova senha se encontrar o volume existente sem o arquivo original. Os volumes persistentes são externos ao Compose do Dokploy. Se a v1.45.0 já iniciou serviços avulsos, siga [a transição sem perder volumes](MIGRACAO.md#transição-do-compose-avulso-da-v1450) antes de cadastrar.
 
 ## Um único conector Cloudflare
 
@@ -35,9 +37,31 @@ As senhas administrativas iniciais são geradas separadamente e ficam em `~/.con
 |---|---|---|
 | `dokploy.reesearch64.com` | `http://dokploy:3000` | Cloudflare Access, somente o administrador com MFA |
 | `cloudbeaver.reesearch64.com` | `http://cloudbeaver:8978` | Cloudflare Access e conta própria com escopo mínimo |
-| Domínios das APIs | `http://dokploy-traefik:80` | Roteamento por hostname no Dokploy e autenticação da própria API |
+| `project1.reesearch64.com` (API) | `http://dokploy-traefik:80` | Domínio do backend no Dokploy e autenticação da própria API |
 
 Configure o Traefik para aceitar os hostnames do túnel e teste a URL final sem redirecionamento em loop. Não dependa de desafio HTTP-01 no IP com o firewall fechado; o HTTPS público pode terminar no Cloudflare. Para os painéis, habilite também a validação do JWT do Access no ingresso do conector e termine a lista com `http_status:404`. Não exponha Mailpit, Redis, RabbitMQ, MySQL ou PostgreSQL.
+
+### Exemplo: API `project1.reesearch64.com`
+
+1. No Compose do backend em seu projeto Dokploy, anexe o serviço `api` a `homeploy-data` e configure suas credenciais específicas na aba **Environment**. Por exemplo:
+
+   ```yaml
+   services:
+     api:
+       image: registry.example/project1:1.0
+       environment:
+         SPRING_DATASOURCE_URL: jdbc:postgresql://postgresql:5432/project1
+         SPRING_DATASOURCE_USERNAME: project1
+         SPRING_DATASOURCE_PASSWORD: ${PROJECT1_DB_PASSWORD}
+       networks: [data]
+   networks:
+     data:
+       external: true
+       name: homeploy-data
+   ```
+
+2. No Dokploy, adicione o domínio `project1.reesearch64.com` ao serviço `api` e à **porta do contêiner** (por exemplo, `8080` para Spring Boot). Não declare `ports:`. O Dokploy conecta esse backend à rede de roteamento do Traefik. Desative redirecionamento/ACME no Traefik para essa rota quando o HTTPS já terminar na Cloudflare e o origin for HTTP.
+3. No túnel compartilhado, aponte o hostname público para `http://dokploy-traefik:80`, preservando o Host original. Crie/valide o CNAME com proxy para esse mesmo túnel. Não crie uma rota de túnel para os bancos. Para APIs de integração, prefira autenticação da própria aplicação; se exigir Access, use um fluxo de máquina, não um login interativo.
 
 **FigCraft para clientes (pendente):** o [servidor oficial](https://github.com/storytold/figcraft/blob/v0.19.0/docs/server.md) oferece colaboração, não uma interface web por si só. Antes de integrá-lo ao HomePloy, defina se os clientes vão testar no navegador ou no aplicativo nativo e como receberão acesso somente aos seus projetos, com prazo e revogação. Nenhum serviço ou rota do FigCraft é criado pela CLI.
 

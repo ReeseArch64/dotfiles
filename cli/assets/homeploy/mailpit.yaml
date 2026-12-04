@@ -18,3 +18,5 @@ networks:
 
 volumes:
   data:
+    external: true
+    name: homeploy-mailpit_data

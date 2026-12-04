@@ -1,0 +1,47 @@
+name: homeprod-n8n
+
+services:
+  n8n:
+    image: n8nio/n8n:3.4.4@sha256:239af82b5092901ccf086942e1312a535faf6e329053ba653dad310eba119d19
+    restart: unless-stopped
+    environment:
+      DB_TYPE: sqlite
+      N8N_HOST: n8n.reesearch64.com
+      N8N_PORT: '5678'
+      N8N_PROTOCOL: https
+      N8N_EDITOR_BASE_URL: https://n8n.reesearch64.com/
+      N8N_WEBHOOK_URL: https://n8n.reesearch64.com/
+      N8N_PROXY_HOPS: '1'
+      N8N_ENCRYPTION_KEY_FILE: /run/secrets/n8n-encryption-key
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: 'true'
+      N8N_SECURE_COOKIE: 'true'
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: 'true'
+      N8N_COMMUNITY_PACKAGES_ENABLED: 'false'
+      N8N_DIAGNOSTICS_ENABLED: 'false'
+      EXECUTIONS_DATA_PRUNE: 'true'
+      EXECUTIONS_DATA_MAX_AGE: '168'
+      EXECUTIONS_DATA_PRUNE_MAX_COUNT: '5000'
+    volumes:
+      - n8n-data:/home/node/.n8n
+    secrets: [n8n-encryption-key]
+    networks: [ingress]
+    security_opt: [no-new-privileges:true]
+    logging: {driver: local}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:5678/healthz/readiness').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+volumes:
+  n8n-data:
+
+networks:
+  ingress:
+    external: true
+    name: homeprod-n8n-ingress
+
+secrets:
+  n8n-encryption-key:
+    file: ./encryption-key

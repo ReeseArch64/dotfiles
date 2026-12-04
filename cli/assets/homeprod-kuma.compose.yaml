@@ -24,8 +24,14 @@ services:
       - no-new-privileges:true
     secrets:
       - cloudflared_token
+    networks: [default, n8n_ingress]
     logging:
       driver: local
+
+networks:
+  n8n_ingress:
+    external: true
+    name: homeprod-n8n-ingress
 
 volumes:
   kuma-data:

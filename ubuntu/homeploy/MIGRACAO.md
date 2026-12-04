@@ -18,6 +18,10 @@
 | CloudBeaver e Mailpit | Workspace/volumes com os serviços parados quando não houver ferramenta de backup consistente. Verifique se e-mails de teste realmente precisam ser retidos. |
 | Infraestrutura | Configuração privada do HomePloy sob `$XDG_CONFIG_HOME/dotfiles/homeploy` (padrão `~/.config`), regras Access, ingressos, DNS, compose de cada app e inventário de volumes. Não registre tokens em Git. |
 
+## Transição do Compose avulso da v1.45.0
+
+A v1.45.0 subia esses serviços diretamente no Docker. Para adotá-los no Dokploy, faça backup consistente, pare os backends e o serviço antigo e liste seus contêineres pelo label do projeto (ex.: `docker ps -a --filter label=com.docker.compose.project=homeploy-postgresql`). Remova somente os contêineres antigos após conferir o backup; **não apague volumes nem use `down -v`**. Preserve `credentials.env`. Depois cadastre pela CLI e faça Deploy pelo Dokploy: o Compose novo usa o mesmo volume externo e o mesmo nome de rede/DNS. Valide um serviço por vez. Não migre o `cloudflared`, que continua fora do painel.
+
 ## Passos de troca
 
 1. Provisione Ubuntu novo, com `homeploy` no hostname e firewall do provedor fechando acesso direto. Instale a mesma release, Docker e Dokploy. Use origens/domínios temporários protegidos ou um túnel separado de teste; **não conecte a VPS nova ao túnel ativo enquanto ambas responderem a tráfego de produção**. Dois conectores ativos do mesmo túnel podem dividir tráfego entre hosts.

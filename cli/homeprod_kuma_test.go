@@ -40,12 +40,15 @@ func TestHomeProdKumaDeploysEmbeddedStackWithoutPassingToken(t *testing.T) {
 			if args[0] == "version" {
 				return "29.10.1\n", nil
 			}
+			if slices.Equal(args, []string{"network", "inspect", "homeprod-n8n-ingress", "--format", "{{.Driver}} {{.Scope}} {{.Internal}}"}) {
+				return "bridge local false\n", nil
+			}
 			compose := []string{"compose", "--project-name", "homeprod-kuma", "--project-directory", dir, "--env-file", "/dev/null", "-f", "-"}
 			if len(args) < len(compose) || !slices.Equal(args[:len(compose)], compose) {
 				t.Fatalf("argumentos do Compose: %v", args)
 			}
 			if !strings.Contains(input, `"127.0.0.1:3001:3001"`) || !strings.Contains(input, "kuma-data:/app/data") ||
-				!strings.Contains(input, "file: ./cloudflared.token") || strings.Contains(input, "@UID@") {
+				!strings.Contains(input, "file: ./cloudflared.token") || !strings.Contains(input, "networks: [default, n8n_ingress]") || strings.Contains(input, "@UID@") {
 				t.Fatal("configuração embutida incompleta")
 			}
 			calls = append(calls, strings.Join(args[len(compose):], " "))

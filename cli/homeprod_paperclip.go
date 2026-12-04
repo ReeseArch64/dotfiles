@@ -9,7 +9,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 )
@@ -68,6 +70,9 @@ func paperclipAccessRedirect(response *http.Response) bool {
 }
 
 func configureHomeProdPaperclip(c *sshConsole, dir string, checkAccess func() error) error {
+	if runtime.GOARCH != "amd64" {
+		return errors.New("o perfil seccomp do Paperclip foi validado apenas para Linux amd64")
+	}
 	docker, err := homeProdLoopbackDocker(c)
 	if err != nil {
 		return err
@@ -87,7 +92,12 @@ func configureHomeProdPaperclip(c *sshConsole, dir string, checkAccess func() er
 	if err := connectPaperclipIngress(c.commands, docker); err != nil {
 		return err
 	}
-	if err := startComposeProject(c, docker, dir, "homeprod-paperclip", homeProdPaperclipCompose); err != nil {
+	profile, err := preparePaperclipRuntime(dir)
+	if err != nil {
+		return err
+	}
+	compose := strings.ReplaceAll(homeProdPaperclipCompose, "@PAPERCLIP_SECCOMP@", strconv.Quote("seccomp:"+profile))
+	if err := startComposeProject(c, docker, dir, "homeprod-paperclip", compose); err != nil {
 		return err
 	}
 	fmt.Fprintln(c.output, "Abra", homeProdPaperclipURL, "no navegador do seu computador. O executor e as credenciais de trabalho são configurados separadamente.")

@@ -63,6 +63,7 @@ No HomeProd com Arch, execute as demais ações como `alsgy`:
 - **Programação → Docker → Subir Portainer e Cloudflare Tunnel:** [inicia o painel privado de administração do Docker](arch/homeprod/portainer/README.md) em `portainer.reesearch64.com`, protegido pelo Cloudflare Access.
 - **Programação → Docker → Subir Paperclip:** [inicia o orquestrador privado](arch/homeprod/paperclip/README.md) no túnel do Kuma. Executor e credenciais de trabalho são preparados separadamente.
 - [Excalidraw](arch/homeprod/excalidraw/README.md): editor em `excalidraw.reesearch64.com`, no mesmo túnel do Kuma, sem publicar portas.
+- [n8n](arch/homeprod/n8n/README.md): automações privadas em `n8n.reesearch64.com`, no túnel do Kuma e sem webhooks públicos.
 
 ## HomePloy (Ubuntu)
 

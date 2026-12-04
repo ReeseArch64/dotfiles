@@ -2,7 +2,10 @@ name: homeprod-paperclip
 
 services:
   paperclip:
-    image: ghcr.io/paperclipai/paperclip:2026.1202.0@sha256:ab6ee18e02ff5ea985339753dff3c1d5aec0318f1024be8e450d6f5ea71c0c57
+    image: homeprod/paperclip:2026.1202.0-claude-2.1.291
+    pull_policy: build
+    build:
+      context: ./image
     restart: unless-stopped
     pids_limit: 1024
     stop_grace_period: 90s
@@ -20,7 +23,9 @@ services:
       - data:/paperclip
       - ./bootstrap.json:/etc/paperclip-bootstrap.json:ro
     networks: [ingress]
-    security_opt: [no-new-privileges:true]
+    security_opt:
+      - no-new-privileges:true
+      - @PAPERCLIP_SECCOMP@
     logging: {driver: local}
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3100/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]

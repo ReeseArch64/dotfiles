@@ -42,12 +42,12 @@ func TestPaperclipComposeReusesSecretsAndNeverMountsHostCredentials(t *testing.T
 		case slices.Contains(args, "network") && slices.Contains(args, "inspect"):
 			return "bridge local false", nil
 		case slices.Contains(args, "compose"):
-			for _, forbidden := range []string{"ports:", "docker.sock", "~/.ssh", "~/.gnupg", "GH_TOKEN"} {
+			for _, forbidden := range []string{"ports:", "docker.sock", "~/.ssh", "~/.gnupg", "GH_TOKEN", "seccomp:unconfined", "CAP_SYS_ADMIN", "@PAPERCLIP_SECCOMP@"} {
 				if strings.Contains(input, forbidden) {
 					t.Fatalf("configuração expõe %s", forbidden)
 				}
 			}
-			if !strings.Contains(input, "./paperclip.env") || !strings.Contains(input, "data:/paperclip") {
+			if !strings.Contains(input, "./paperclip.env") || !strings.Contains(input, "data:/paperclip") || !strings.Contains(input, "seccomp:"+filepath.Join(dir, "codex-seccomp.json")) {
 				t.Fatal("Compose não usa credenciais privadas e volume persistente")
 			}
 			steps = append(steps, args[slices.Index(args, "-")+1])
