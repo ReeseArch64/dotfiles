@@ -43,6 +43,8 @@ func runHomeProdTools(c *sshConsole, action string) error {
 		return setupHomeProdPortainer(c)
 	case "setup-paperclip":
 		return setupHomeProdPaperclip(c)
+	case "setup-obsidian-sync":
+		return setupHomeProdObsidianSync(c, account.Username)
 	default:
 		return errors.New("ferramenta do HomeProd inválida")
 	}

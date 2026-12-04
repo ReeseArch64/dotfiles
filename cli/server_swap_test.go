@@ -13,7 +13,7 @@ func TestServerMenuSwapAvailability(t *testing.T) {
 		host, osID string
 		want       []string
 	}{
-		{"homeprod", "arch", []string{"Preparar VPS", "Swap"}},
+		{"homeprod", "arch", []string{"Preparar VPS", "Swap", "Configurar Obsidian Sync"}},
 		{"homeprod", "ubuntu", []string{"Swap"}},
 		{"homelab", "ubuntu", []string{"DNS", "Swap", "CasaOS"}},
 		{"desktop", "cachyos", nil},

@@ -77,6 +77,7 @@ func screenItems(page screen, device profile) []menuItem {
 			{title: screenTitles[screenVPSSetup], desc: "Instalar pacotes básicos e preparar o usuário administrador", goTo: screenVPSSetup},
 			{title: screenTitles[screenDNS], desc: "Configurar a resolução DNS do servidor", goTo: screenDNS},
 			{title: screenTitles[screenSwap], desc: "Preparar memória de troca persistente", goTo: screenSwap},
+			{title: "Configurar Obsidian Sync", desc: "Sincronizar um vault continuamente, inclusive após reiniciar", action: "setup-obsidian-sync"},
 			{title: screenTitles[screenCasaOS], desc: "Instalar o CasaOS no Ubuntu", goTo: screenCasaOS},
 		}
 	case screenDNS:

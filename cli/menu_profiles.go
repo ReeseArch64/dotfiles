@@ -16,7 +16,7 @@ func (p profile) supportsMenuAction(osID, action string) bool {
 		return workstation || homeprod
 	}
 	switch action {
-	case "homeprod-packages", "homeprod-user", "enable-docker", "setup-kuma", "setup-portainer", "setup-paperclip":
+	case "homeprod-packages", "homeprod-user", "enable-docker", "setup-kuma", "setup-portainer", "setup-paperclip", "setup-obsidian-sync":
 		return homeprod
 	case "homelab-casaos", "homelab-dns":
 		return homelab

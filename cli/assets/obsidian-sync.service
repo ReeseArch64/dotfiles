@@ -1,0 +1,17 @@
+[Unit]
+Description=Obsidian Headless continuous vault sync
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+WorkingDirectory=%h
+ExecStart=@MISE@ exec @NODE@ -- %h/@OB@ sync --continuous --path %h/@VAULT@
+Restart=always
+RestartSec=15s
+UMask=0077
+NoNewPrivileges=yes
+StandardOutput=null
+StandardError=journal
+
+[Install]
+WantedBy=default.target
