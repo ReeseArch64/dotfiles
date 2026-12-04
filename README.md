@@ -60,6 +60,7 @@ No HomeProd com Arch, execute as demais ações como `alsgy`:
 - **Programação → Docker → Iniciar e habilitar Docker:** repara a ativação no boot e o acesso pelo grupo `docker` sem reinstalar os pacotes nem reescrever a configuração. Se o Arch foi atualizado e os módulos do kernel em execução não existem mais, reinicie a VPS no kernel instalado antes de iniciar o Docker. Nenhuma das ações instala stacks, edita regras do UFW ou configura Cloudflare Tunnel.
 - **Programação → Docker → Subir Uptime Kuma e Cloudflare Tunnel:** [inicia a stack privada com o túnel existente](arch/homeprod/uptime-kuma/README.md), sem copiar arquivos ou trocar de diretório. O painel fica protegido pelo Cloudflare Access e os contêineres podem ser geridos pelo LazyDocker.
 - **Programação → Docker → Subir Portainer e Cloudflare Tunnel:** [inicia o painel privado de administração do Docker](arch/homeprod/portainer/README.md) em `portainer.reesearch64.com`, protegido pelo Cloudflare Access.
+- [Excalidraw](arch/homeprod/excalidraw/README.md): editor em `excalidraw.reesearch64.com`, no mesmo túnel do Kuma, sem publicar portas.
 
 ## Homelab
 
