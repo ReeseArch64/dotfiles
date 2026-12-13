@@ -66,6 +66,15 @@ No HomeProd com Arch, execute as demais ações como `alsgy`:
 - [n8n](arch/homeprod/n8n/README.md): automações privadas em `n8n.reesearch64.com`, no túnel do Kuma e sem webhooks públicos.
 - **Sistema Operacional → Servidor → Configurar Obsidian Sync:** [instala o Obsidian Headless e mantém um vault sincronizado após o boot](arch/homeprod/obsidian-sync/README.md).
 
+### Hermes Agent — planejamento
+
+O Hermes será uma secretária pessoal no HomeProd, acessível por mensagem direta no Slack. O projeto está em planejamento: o agente ainda não foi instalado e nenhuma rotina foi definida.
+
+- **Slack:** app próprio, separado do Paperclip, autorizado apenas para o Slack Member ID do operador. Começar sem canais, DMs em grupo ou acesso a anexos. O [Socket Mode](https://github.com/NousResearch/hermes-agent/blob/v0.23.6/website/docs/user-guide/messaging/slack.md) usa uma conexão de saída; não precisa de porta pública, domínio, webhook ou mudanças no Cloudflare Access. Se o workspace for corporativo, validar a política de envio de dados ao provedor do modelo antes de conectá-lo.
+- **HomeProd:** Docker Compose separado, com imagem oficial fixada por digest, dados persistentes e credenciais próprias. Não montar o socket do Docker, o diretório pessoal nem as credenciais do Paperclip.
+- **Integrações:** manter Obsidian, e-mail, calendário, n8n e agendamentos desligados até escolher a primeira função. Se precisar do vault Cowork, liberar só a pasta necessária, não o vault inteiro.
+- **Teste inicial, quando implementado:** confirmar resposta por DM do usuário autorizado, recusa de outro usuário e reconexão após reiniciar o serviço, sem publicar portas.
+
 ## HomePloy (Ubuntu)
 
 O perfil `homeploy` agrupa Segurança, Sistema, Infraestrutura de deploy e Serviços. Veja o [guia de instalação e operação](ubuntu/homeploy/README.md) e o [plano de migração e recuperação](ubuntu/homeploy/MIGRACAO.md). Os menus incompatíveis ficam ocultos; dependências pendentes de ações compatíveis continuam visíveis com o motivo do bloqueio.
