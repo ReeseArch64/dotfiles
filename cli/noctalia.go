@@ -12,8 +12,8 @@ import (
 )
 
 func setupNoctalia(p profile, output io.Writer, commands sshCommands) error {
-	if p.sshKeyName() == "" || os.Geteuid() == 0 {
-		return errors.New("configure o Noctalia pelo menu Desktop ou Laptop como usuário normal")
+	if p.prefix != "desktop" || os.Geteuid() == 0 {
+		return errors.New("configure o Noctalia pelo menu Desktop como usuário normal")
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {

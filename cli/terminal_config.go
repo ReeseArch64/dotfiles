@@ -12,8 +12,8 @@ import (
 )
 
 func runTerminalConfig(p profile, app string, console sshConsole) error {
-	if p.sshKeyName() == "" || os.Geteuid() == 0 {
-		return errors.New("execute a configuração pelo menu Desktop ou Laptop como usuário normal")
+	if p.prefix != "desktop" || os.Geteuid() == 0 {
+		return errors.New("execute a configuração pelo menu Desktop como usuário normal")
 	}
 	var name, filename string
 	switch app {

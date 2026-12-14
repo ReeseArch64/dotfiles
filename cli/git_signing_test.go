@@ -95,3 +95,45 @@ func testGPG(t *testing.T, args ...string) string {
 	}
 	return string(output)
 }
+
+func TestGitSigningKeyNeverReplacesAnExistingKey(t *testing.T) {
+	isolatedGitKeyring(t)
+	const email = "dev@example.invalid"
+	options := []string{"--batch", "--pinentry-mode", "loopback", "--passphrase", ""}
+	testGPG(t, append(options, "--quick-generate-key", "Dotfiles Test <"+email+">", "ed25519", "sign", "1y")...)
+	secretKeys := func() int {
+		return strings.Count(testGPG(t, "--batch", "--with-colons", "--list-secret-keys"), "\nsec:")
+	}
+	console := sshConsole{output: io.Discard, commands: systemSSHCommands()}
+
+	// The first run finds the key by email, and later runs keep it.
+	key, err := gitSigningKey(console, "Dotfiles Test", email, "desktop-test", "")
+	if err != nil || !validSigningFingerprint(key) {
+		t.Fatalf("chave existente não encontrada: %q, %v", key, err)
+	}
+	for range 2 {
+		again, err := gitSigningKey(console, "Dotfiles Test", email, "desktop-test", key)
+		if err != nil || again != key {
+			t.Fatalf("reaplicação trocou a chave: %q, %v", again, err)
+		}
+	}
+	if got := secretKeys(); got != 1 {
+		t.Fatalf("o chaveiro deveria continuar com uma chave, tem %d", got)
+	}
+}
+
+func TestGitSigningKeyAsksToRenewAnExpiredKey(t *testing.T) {
+	isolatedGitKeyring(t)
+	const email = "dev@example.invalid"
+	// A key created in 2020 that expired a day later.
+	testGPG(t, "--batch", "--pinentry-mode", "loopback", "--passphrase", "", "--faked-system-time", "20200101T000000",
+		"--quick-generate-key", "Dotfiles Test <"+email+">", "ed25519", "sign", "1d")
+	console := sshConsole{output: io.Discard, commands: systemSSHCommands()}
+	_, err := gitSigningKey(console, "Dotfiles Test", email, "desktop-test", "")
+	if err == nil || !strings.Contains(err.Error(), "expirou") || !strings.Contains(err.Error(), "--quick-set-expire") {
+		t.Fatalf("chave expirada deveria ser renovada, não substituída: %v", err)
+	}
+	if got := strings.Count(testGPG(t, "--batch", "--with-colons", "--list-secret-keys"), "\nsec:"); got != 1 {
+		t.Fatalf("nenhuma chave nova deveria ser criada, o chaveiro tem %d", got)
+	}
+}

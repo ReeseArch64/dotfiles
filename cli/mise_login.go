@@ -46,6 +46,25 @@ var miseLogins = []miseLogin{
 	{screenLoginNPM, "npm", "node", []string{"npm", "login"}},
 }
 
+// The Laptop does not install these Mise tools, so it neither installs them
+// nor offers their logins. The Desktop and HomeProd keep all of them.
+var laptopSkippedMiseTools = map[string]bool{
+	"awscli": true, "gcloud": true, "azure-cli": true, "heroku": true,
+	"github:render-oss/cli": true, "github:MapleTechLabs/maple": true, "firebase": true,
+	"npm:eas-cli": true, "copilot": true, "gemini": true,
+}
+
+// supportsMiseLogin reports whether the profile offers the login of the
+// command, such as "aws" for AWS.
+func (p profile) supportsMiseLogin(command string) bool {
+	for _, login := range miseLogins {
+		if login.argv[0] == command {
+			return p.prefix != "laptop" || !laptopSkippedMiseTools[login.tool]
+		}
+	}
+	return false
+}
+
 func miseLoginForScreen(page screen) (miseLogin, bool) {
 	for _, login := range miseLogins {
 		if login.page == page {
@@ -103,6 +122,9 @@ func runMiseLogin(device profile, name string, console sshConsole) error {
 	homeprod := device.isHomeProdArch(systemOSID())
 	if (!homeprod && device.sshKeyName() == "") || os.Geteuid() == 0 {
 		return errors.New("execute o login no Desktop, Laptop ou HomeProd Arch como usuário normal")
+	}
+	if !device.supportsMiseLogin(name) {
+		return errors.New("CLI de login indisponível neste perfil")
 	}
 	for _, login := range miseLogins {
 		if login.argv[0] != name {

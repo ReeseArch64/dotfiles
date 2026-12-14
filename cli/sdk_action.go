@@ -26,7 +26,7 @@ var storageDirectoryMappings = [][2]string{
 }
 
 func (p profile) canMigrateSDK(osID string) bool {
-	return p.sshKeyName() != "" && osID == "cachyos"
+	return p.prefix == "desktop" && osID == "cachyos"
 }
 
 func runSDKMigration(p profile, console sshConsole) error {

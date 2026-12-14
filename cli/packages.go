@@ -29,11 +29,8 @@ func runPackageAction(profile profile, action string, console sshConsole) error 
 	if profile.sshKeyName() == "" || os.Geteuid() == 0 {
 		return errors.New("execute a instalação pelo menu Desktop ou Laptop como usuário normal")
 	}
-	if action == "setup-turing" && profile.prefix != "desktop" {
-		return errors.New("Turing Smart Screen está disponível no perfil Desktop")
-	}
-	if action == "setup-ollama" && profile.prefix != "desktop" {
-		return errors.New("Ollama com ROCm está disponível no perfil Desktop")
+	if profile.prefix != "desktop" && !profile.supportsLaptopAction(action) {
+		return errors.New("ação disponível apenas no perfil Desktop")
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -164,7 +161,7 @@ func (installer packageInstaller) run(action, modules string) error {
 	}
 	switch action {
 	case "install-firefox":
-		return setFirefoxDefault(installer.console.commands)
+		return setFirefoxDefault(installer.console.commands, installer.console.output)
 	case "setup-obsidian":
 		return setupObsidian(installer.console)
 	case "install-rust":
@@ -199,13 +196,6 @@ func (installer packageInstaller) userToolInstalled(name string, candidates ...s
 func (installer packageInstaller) rustupExecutable() string {
 	return findExecutable(installer.which, "rustup", "",
 		filepath.Join(installer.console.home, ".cargo", "bin", "rustup"), "/usr/bin/rustup")
-}
-
-func setFirefoxDefault(commands sshCommands) error {
-	if err := commands.interactive("env", "-u", "BROWSER", "xdg-settings", "set", "default-web-browser", "firefox.desktop"); err != nil {
-		return fmt.Errorf("definir o Firefox como navegador padrão: %w", err)
-	}
-	return nil
 }
 
 func (installer packageInstaller) checkProtonPassFirefox() error {

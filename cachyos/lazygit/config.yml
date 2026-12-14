@@ -1,0 +1,6 @@
+# Gerenciado pelo Dotfiles (Programação → Git → Configurar Git).
+# https://github.com/jesseduffield/lazygit/blob/master/docs/Custom_DiffRenderers.md
+git:
+  diffRenderers:
+    # O lazygit não suporta o --navigate do delta; o tema acompanha o terminal.
+    - command: delta --{{colorScheme}} --paging=never

@@ -44,7 +44,7 @@ func runGitSetup(p profile, console sshConsole) error {
 	if !homeprod {
 		packages = append(slices.Clone(packages), "git-ignore-bin")
 	}
-	fmt.Fprintln(console.output, "Instalar os pacotes do Git e aplicar a configuração global.")
+	fmt.Fprintln(console.output, "Instalar os pacotes do Git e aplicar a configuração global, com delta no Git e no lazygit.")
 	fmt.Fprintln(console.output, "Pacotes:", strings.Join(packages, ", "))
 	fmt.Fprintln(console.output, "Os arquivos substituídos recebem backup em", filepath.Join(backupRoot, "Git"))
 	return configureGit(console, config, assets, hostname, homeprod, managedBackup("Git", console.commands.interactive))
@@ -169,15 +169,21 @@ func configureGit(console sshConsole, config, assets, hostname string, homeprod 
 
 func gitFiles(home, config, assets string) ([]configFile, error) {
 	var files []configFile
-	for _, name := range []string{".gitconfig", ".gitattributes", ".gitignore", "config"} {
-		destination, mode := filepath.Join(home, name), os.FileMode(0644)
-		if name == "config" {
+	// The lazygit config sits next to the Git assets and goes last, so the
+	// indices of the Git files stay the same.
+	for _, name := range []string{".gitconfig", ".gitattributes", ".gitignore", "config", "lazygit"} {
+		source, destination, mode := filepath.Join(assets, name), filepath.Join(home, name), os.FileMode(0644)
+		switch name {
+		case "config":
 			destination = filepath.Join(config, "git", name)
+		case "lazygit":
+			source = filepath.Join(filepath.Dir(assets), "lazygit", "config.yml")
+			destination = filepath.Join(config, "lazygit", "config.yml")
 		}
 		if name == "config" || name == ".gitconfig" {
 			mode = 0600
 		}
-		content, err := os.ReadFile(filepath.Join(assets, name))
+		content, err := os.ReadFile(source)
 		if err != nil {
 			return nil, fmt.Errorf("ler arquivo Git do Dotfiles: %w", err)
 		}

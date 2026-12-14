@@ -46,6 +46,7 @@ type networkStatus struct {
 	ufwActive                 bool
 	port, password, root      string
 	keys                      int
+	identity                  string
 	address, lan              string
 	inputPolicy, outputPolicy string
 	rules                     []ufwRule
@@ -139,6 +140,11 @@ func readNetworkStatus(p profile, osID string) networkStatus {
 	if p.isServer() {
 		s.serverOS = osID
 	}
+	if account, err := user.Current(); err == nil {
+		if keys, err := existingSSHKeys(filepath.Join(account.HomeDir, ".ssh")); err == nil && len(keys) > 0 {
+			s.identity = strings.Join(keys, ", ")
+		}
+	}
 	if s.vps {
 		s.address = "use uma sessão SSH na VPS"
 		if remote, err := parseHomelabConnection(os.Getenv("SSH_CONNECTION")); err == nil && remote.server != "" {
@@ -189,7 +195,7 @@ func readNetworkStatus(p profile, osID string) networkStatus {
 					s.sshReady = !p.isServer() && s.sshActive && s.sshEnabled && !s.socketActive &&
 						!s.socketEnabled && s.port != "" &&
 						verifySSHPolicy(string(data), account.Username) == nil &&
-						clientReady(directory, p.sshKeyName()) && probeSSHPort(s.port) == nil
+						clientReady(directory, sshKeyFor(account.HomeDir, p.sshKeyName())) && probeSSHPort(s.port) == nil
 				}
 			}
 		}

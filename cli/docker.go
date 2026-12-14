@@ -73,7 +73,7 @@ func configureDocker(c *sshConsole, username, executable string, lookup func(str
 		return fmt.Errorf("adicionar %s ao grupo docker: %w", username, err)
 	}
 	fmt.Fprintln(c.output, "Abra uma nova sessão para atualizar o grupo docker nos demais terminais.")
-	if err := setFirefoxDefault(c.commands); err != nil {
+	if err := setFirefoxDefault(c.commands, c.output); err != nil {
 		return err
 	}
 	if !hasCredentials() {

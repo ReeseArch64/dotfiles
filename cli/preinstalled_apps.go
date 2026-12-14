@@ -10,7 +10,7 @@ import (
 )
 
 func (p profile) canRemovePreinstalledApps(osID string) bool {
-	return p.sshKeyName() != "" && osID == "cachyos"
+	return p.prefix == "desktop" && osID == "cachyos"
 }
 
 func runPreinstalledCleanup(p profile, console sshConsole) error {

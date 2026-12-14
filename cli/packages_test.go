@@ -22,6 +22,9 @@ func newPackageInstallerTest(t *testing.T, answers string) (packageInstaller, *[
 				if len(args) == 3 && args[0] == "pacman" && args[1] == "-Q" {
 					return "", errors.New("pacote não instalado")
 				}
+				if slices.Equal(args, []string{"xdg-mime", "query", "default", "x-scheme-handler/https"}) {
+					return "firefox.desktop\n", nil
+				}
 				t.Fatalf("comando inesperado: %v", args)
 				return "", nil
 			},
@@ -58,7 +61,7 @@ func TestPackageActionsInstallApprovedPackages(t *testing.T) {
 		{"install-zed", []string{"sudo pacman -S --needed -- zed"}},
 		{"install-firefox", []string{
 			"sudo pacman -S --needed -- firefox xdg-utils",
-			"env -u BROWSER xdg-settings set default-web-browser firefox.desktop",
+			"env -u BROWSER XDG_CURRENT_DESKTOP= xdg-settings set default-web-browser firefox.desktop",
 		}},
 		{"terminal-tools", []string{
 			"sudo pacman -S --needed -- bat eza btop fzf ripgrep fd jq yq zoxide ncdu tealdeer wl-clipboard atuin starship yazi sshfs glow ffmpeg mpv yt-dlp scrcpy android-tools hurl hyperfine just cmake ninja",

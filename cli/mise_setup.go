@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 )
 
 var misePackages = []string{
@@ -38,13 +39,46 @@ func runMiseSetup(p profile, console sshConsole) error {
 	fmt.Fprintln(console.output, "Instalar o Mise e os pacotes necessários para as ferramentas, incluindo a compilação do PHP.")
 	fmt.Fprintln(console.output, "Aplicar", destination, "e executar mise install.")
 	fmt.Fprintln(console.output, "A configuração anterior recebe backup em", location.path)
-	return configureMise(console, source, destination, location, exec.LookPath)
+	var skipped map[string]bool
+	if p.prefix == "laptop" {
+		skipped = laptopSkippedMiseTools
+		fmt.Fprintln(console.output, "No Laptop, a configuração deixa de fora AWS, Google Cloud, Azure, Heroku, Render, Maple, Firebase, EAS, Copilot e Gemini.")
+	}
+	return configureMise(console, source, destination, location, exec.LookPath, skipped)
 }
 
-func configureMise(console sshConsole, source, destination string, location backupLocation, lookup func(string) (string, error)) error {
+// withoutMiseTools drops the [tools] entries named in skipped. The Dotfiles
+// mise.toml keeps one tool per line, so a line is removed by its key.
+func withoutMiseTools(contents []byte, skipped map[string]bool) ([]byte, error) {
+	if len(skipped) == 0 {
+		return contents, nil
+	}
+	lines := strings.SplitAfter(string(contents), "\n")
+	kept := lines[:0]
+	found := map[string]bool{}
+	for _, line := range lines {
+		key, _, ok := strings.Cut(line, "=")
+		if name := strings.Trim(strings.TrimSpace(key), `"`); ok && skipped[name] {
+			found[name] = true
+			continue
+		}
+		kept = append(kept, line)
+	}
+	for name := range skipped {
+		if !found[name] {
+			return nil, fmt.Errorf("mise.toml do Dotfiles não declara %s", name)
+		}
+	}
+	return []byte(strings.Join(kept, "")), nil
+}
+
+func configureMise(console sshConsole, source, destination string, location backupLocation, lookup func(string) (string, error), skipped map[string]bool) error {
 	contents, err := os.ReadFile(source)
 	if err != nil {
 		return fmt.Errorf("ler mise.toml do Dotfiles: %w", err)
+	}
+	if contents, err = withoutMiseTools(contents, skipped); err != nil {
+		return err
 	}
 	unlock, err := lockOperation(filepath.Join(console.home, "mise"), "configuração do Mise")
 	if err != nil {

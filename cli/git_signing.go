@@ -38,6 +38,12 @@ func gitSigningKey(console sshConsole, name, email, hostname, previous string) (
 	}
 	switch len(keys) {
 	case 0:
+		// A new key would replace the one already registered with the Git
+		// services, so an expired key is renewed instead of replaced.
+		if expired := expiredSigningKeys(output, email); len(expired) != 0 {
+			return "", fmt.Errorf("a chave GPG %s expirou. Renove-a em vez de criar outra: gpg --quick-set-expire %s 2y e, se ela tiver subchaves, gpg --quick-set-expire %s 2y '*'. Depois rode Configurar Git de novo",
+				expired[0], expired[0], expired[0])
+		}
 		fmt.Fprintf(console.output, "Nenhuma chave GPG de assinatura encontrada. Será criada uma RSA de 4096 bits para %s, válida por dois anos.\n", email)
 		var fingerprint string
 		generate := func() error {
@@ -126,6 +132,41 @@ func signingFingerprints(listing, email, exactKey string) []string {
 	}
 	finish()
 	return fingerprints
+}
+
+// expiredSigningKeys lists the expired local keys for the email, which
+// signingFingerprints skips because they can no longer sign.
+func expiredSigningKeys(listing, email string) []string {
+	var expired []string
+	var fingerprint string
+	var isExpired, matchesEmail, primary bool
+	finish := func() {
+		if isExpired && matchesEmail && validSigningFingerprint(fingerprint) {
+			expired = append(expired, fingerprint)
+		}
+	}
+	for _, line := range strings.Split(listing, "\n") {
+		fields := strings.Split(line, ":")
+		switch fields[0] {
+		case "sec":
+			finish()
+			isExpired = len(fields) > 14 && fields[1] == "e" && fields[14] != "" && fields[14] != "#"
+			fingerprint, matchesEmail, primary = "", false, true
+		case "ssb":
+			primary = false
+		case "fpr":
+			if primary && fingerprint == "" && len(fields) > 9 {
+				fingerprint = fields[9]
+			}
+		case "uid":
+			if len(fields) > 9 {
+				id, mail := strings.ToLower(strings.TrimSpace(fields[9])), strings.ToLower(email)
+				matchesEmail = matchesEmail || id == mail || strings.HasSuffix(id, "<"+mail+">")
+			}
+		}
+	}
+	finish()
+	return expired
 }
 
 func localSigningRecord(fields []string) bool {

@@ -15,7 +15,11 @@ import (
 
 func TestMiseLoginMenus(t *testing.T) {
 	for _, hostname := range []string{"desktop", "laptop", "homelab", "homeprod"} {
-		menu := newMenuForOS(hostname, "arch")
+		osID := "arch"
+		if hostname == "laptop" {
+			osID = "omarchy"
+		}
+		menu := newMenuForOS(hostname, osID)
 		menu.screen = screenProgramming
 		items := menu.items()
 		index := slices.IndexFunc(items, func(item menuItem) bool { return item.goTo == screenMiseLogins })
@@ -30,6 +34,11 @@ func TestMiseLoginMenus(t *testing.T) {
 		next, _ := menu.selectItem(entry)
 		list := next.(model)
 		want := []string{"AWS", "Google Cloud", "Azure", "Railway", "GitHub", "GitLab", "Heroku", "Render", "Sentry", "Maple", "Axiom", "Linear", "Firebase", "Cloudflare CLI", "Cloudflare Wrangler", "Vercel", "Neon", "Expo (EAS)", "Claude Code", "Codex", "GitHub Copilot CLI", "Gemini CLI", "Antigravity CLI", "npm"}
+		logins := miseLogins
+		if hostname == "laptop" {
+			want = []string{"Railway", "GitHub", "GitLab", "Sentry", "Axiom", "Linear", "Cloudflare CLI", "Cloudflare Wrangler", "Vercel", "Neon", "Claude Code", "Codex", "Antigravity CLI", "npm"}
+			logins = slices.DeleteFunc(slices.Clone(miseLogins), func(login miseLogin) bool { return laptopSkippedMiseTools[login.tool] })
+		}
 		if got := menuTitles(list.items()); !slices.Equal(got, want) {
 			t.Fatalf("ferramentas no menu: %v", got)
 		}
@@ -45,7 +54,7 @@ func TestMiseLoginMenus(t *testing.T) {
 				t.Fatalf("submenu de %s: %v", item.title, actions)
 			}
 			command, err := actionCommand(actions[0].action, actions[0].title)
-			if err != nil || !slices.Equal(command.Args[1:], []string{"--mise-login", miseLogins[index].argv[0]}) {
+			if err != nil || !slices.Equal(command.Args[1:], []string{"--mise-login", logins[index].argv[0]}) {
 				t.Fatalf("ação de %s: %v, %v", item.title, command, err)
 			}
 		}
@@ -55,6 +64,42 @@ func TestMiseLoginMenus(t *testing.T) {
 		if !strings.Contains(view, "npm login") || lipgloss.Height(view) != list.height {
 			t.Fatalf("último login não aparece no terminal compacto: %s", view)
 		}
+	}
+}
+
+func TestLaptopSkipsUnusedMiseTools(t *testing.T) {
+	laptop := identifyProfile("laptop")
+	for _, command := range []string{"aws", "gcloud", "az", "heroku", "render", "maple", "firebase", "eas", "copilot", "gemini"} {
+		if laptop.supportsMiseLogin(command) || laptop.supportsMenuAction("omarchy", "mise-login-"+command) {
+			t.Fatalf("login de %s disponível no Laptop", command)
+		}
+		if err := runMiseLogin(laptop, command, sshConsole{}); err == nil {
+			t.Fatalf("login de %s aceito no Laptop", command)
+		}
+		if !identifyProfile("desktop").supportsMenuAction("cachyos", "mise-login-"+command) {
+			t.Fatalf("login de %s deveria continuar no Desktop", command)
+		}
+	}
+	asset, err := os.ReadFile(filepath.Join("..", "cachyos", "mise", "mise.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	filtered, err := withoutMiseTools(asset, laptopSkippedMiseTools)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, removed := range []string{"awscli =", "gcloud =", "azure-cli =", "heroku =", `"github:render-oss/cli" =`, `"github:MapleTechLabs/maple" =`, "firebase =", `"npm:eas-cli" =`, "copilot =", "gemini ="} {
+		if strings.Contains(string(filtered), removed) {
+			t.Fatalf("%s continua no mise.toml do Laptop", removed)
+		}
+	}
+	for _, kept := range []string{"[tools]", "gh =", "claude =", "codex =", "railway =", `"npm:vercel" =`, "go ="} {
+		if !strings.Contains(string(filtered), kept) {
+			t.Fatalf("%s deveria continuar no mise.toml do Laptop", kept)
+		}
+	}
+	if _, err := withoutMiseTools([]byte("[tools]\ngo = \"latest\"\n"), map[string]bool{"awscli": true}); err == nil {
+		t.Fatal("ferramenta ausente do mise.toml deveria ser recusada")
 	}
 }
 

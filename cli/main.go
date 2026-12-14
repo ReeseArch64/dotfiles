@@ -36,7 +36,7 @@ func identifyProfile(hostname string) profile {
 	const cachyos = "CachyOS · Niri · Noctalia Shell"
 	profiles := map[string]profile{
 		"desktop":  {"desktop", "Desktop", cachyos},
-		"laptop":   {"laptop", "Laptop", cachyos},
+		"laptop":   {"laptop", "Laptop", "Omarchy · Hyprland"},
 		"homeprod": {"homeprod", "HomeProd", "Arch Linux"},
 		"homeploy": {"homeploy", "HomePloy", "Ubuntu"},
 		"homelab":  {"homelab", "Homelab", "Ubuntu"},
@@ -80,8 +80,16 @@ func (p profile) isServer() bool {
 	return p.isVPS() || p.prefix == "homelab"
 }
 
+// The Desktop runs CachyOS or Arch with Niri and Noctalia. The Laptop runs
+// Omarchy, which manages its own desktop, theme and shell.
 func (p profile) supportsWorkstation(osID string) bool {
-	return p.sshKeyName() != "" && (osID == "arch" || osID == "cachyos")
+	switch p.prefix {
+	case "desktop":
+		return osID == "arch" || osID == "cachyos"
+	case "laptop":
+		return osID == "omarchy"
+	}
+	return false
 }
 
 func (p profile) supportsServer(osID string) bool {

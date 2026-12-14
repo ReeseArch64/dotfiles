@@ -72,6 +72,17 @@ func (c *sshConsole) privileged(action string) error {
 }
 
 func (c *sshConsole) generate() error {
+	directory, err := sshDirectory(c.home)
+	if err != nil {
+		return err
+	}
+	name, exists, err := deviceSSHKey(directory, c.keyName)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return fmt.Errorf("este dispositivo já tem a chave ~/.ssh/%s. A CLI mantém uma só chave por dispositivo", name)
+	}
 	if err := c.ensurePackages("openssh"); err != nil {
 		return err
 	}
@@ -172,6 +183,14 @@ func (c *sshConsole) configure() error {
 }
 
 func (c *sshConsole) ensureIdentity(directory string) error {
+	name, exists, err := deviceSSHKey(directory, c.keyName)
+	if err != nil {
+		return err
+	}
+	c.keyName = name
+	if exists {
+		fmt.Fprintf(c.output, "Usando a chave existente ~/.ssh/%s.\n", name)
+	}
 	private := filepath.Join(directory, c.keyName)
 	public := private + ".pub"
 	if err := sshRegular(private, false); errors.Is(err, os.ErrNotExist) {

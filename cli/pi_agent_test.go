@@ -13,13 +13,23 @@ import (
 )
 
 func TestPiAgentMenu(t *testing.T) {
-	for _, hostname := range []string{"desktop", "laptop", "homelab", "homeprod"} {
-		menu := newMenuForOS(hostname, "cachyos")
-		isWorkstation := menu.profile.sshKeyName() != ""
-		if _, found := findMenuLink(menu, screenAIAgents); found != isWorkstation {
-			t.Fatalf("Agentes de IA em %s: %v", hostname, menu.items())
+	for _, tc := range []struct {
+		hostname, osID string
+		visible        bool
+	}{
+		{"desktop", "cachyos", true},
+		{"laptop", "omarchy", true},
+		{"homeprod", "arch", true},
+		{"homeprod", "ubuntu", false},
+		{"homelab", "ubuntu", false},
+		{"homeploy", "ubuntu", false},
+	} {
+		hostname := tc.hostname
+		menu := newMenuForOS(hostname, tc.osID)
+		if _, found := findMenuLink(menu, screenAIAgents); found != tc.visible {
+			t.Fatalf("Agentes de IA em %s/%s: %v", hostname, tc.osID, menu.items())
 		}
-		if !isWorkstation {
+		if !tc.visible {
 			continue
 		}
 		group := openMenu(t, menu, screenAIAgents)
@@ -29,7 +39,7 @@ func TestPiAgentMenu(t *testing.T) {
 				t.Fatalf("opção do Ollama no Desktop: %v", items)
 			}
 		} else if len(items) != 1 {
-			t.Fatalf("Ollama deveria estar oculto no Laptop: %v", items)
+			t.Fatalf("Ollama deveria estar oculto em %s: %v", hostname, items)
 		}
 		item := openMenu(t, group, screenPiAgent).items()[0]
 		command, err := actionCommand(item.action, item.title)

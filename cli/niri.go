@@ -16,8 +16,8 @@ var niriManagedFiles = []string{
 }
 
 func setupNiri(p profile, output io.Writer, commands sshCommands) error {
-	if p.sshKeyName() == "" || os.Geteuid() == 0 {
-		return errors.New("configure o Niri pelo menu Desktop ou Laptop como usuário normal")
+	if p.prefix != "desktop" || os.Geteuid() == 0 {
+		return errors.New("configure o Niri pelo menu Desktop como usuário normal")
 	}
 	if _, err := exec.LookPath("niri"); err != nil {
 		return errors.New("instale o Niri antes de aplicar a configuração")

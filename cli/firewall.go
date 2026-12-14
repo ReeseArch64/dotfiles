@@ -361,7 +361,7 @@ func applyFirewall(connection string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 	f := firewall{"/etc/ufw", "/etc/default/ufw", sshCommandsWithContext(ctx), systemSSHCommands()}
-	port, err := firewallSSHPort(account.Username, account.HomeDir, identifyProfile(hostname).sshKeyName(), f.commands)
+	port, err := firewallSSHPort(account.Username, account.HomeDir, sshKeyFor(account.HomeDir, identifyProfile(hostname).sshKeyName()), f.commands)
 	if err != nil {
 		return err
 	}

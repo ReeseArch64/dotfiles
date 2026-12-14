@@ -47,7 +47,7 @@ func TestMenuSelectsSSHKeyByHostname(t *testing.T) {
 		host, osID, key, subtitle string
 	}{
 		{"desktop-alan", "cachyos", "id_desktop", "CachyOS · Niri · Noctalia Shell · by ReeseArch64 · Desktop"},
-		{"LAPTOP-ALAN", "cachyos", "id_laptop", "CachyOS · Niri · Noctalia Shell · by ReeseArch64 · Laptop"},
+		{"LAPTOP-ALAN", "omarchy", "id_laptop", "Omarchy · Hyprland · by ReeseArch64 · Laptop"},
 		{"homeprod-alan", "arch", "", "Arch Linux · by ReeseArch64 · HomeProd"},
 		{"HOMELAB-ALAN", "ubuntu", "", "Ubuntu · by ReeseArch64 · Homelab"},
 		{"homeploy-alan", "ubuntu", "", "Ubuntu · by ReeseArch64 · HomePloy"},
@@ -66,7 +66,7 @@ func TestMenuSelectsSSHKeyByHostname(t *testing.T) {
 }
 
 func TestWorkstationCatalogRoutes(t *testing.T) {
-	for _, hostname := range []string{"desktop", "laptop"} {
+	for _, hostname := range []string{"desktop"} {
 		m := newMenuForOS(hostname, "cachyos")
 		programming := openMenu(t, m, screenProgramming)
 		programs := openMenu(t, m, screenPrograms)
@@ -131,9 +131,11 @@ func TestMenuStructureAndAvailability(t *testing.T) {
 		ssh            []string
 	}{
 		{"desktop", "cachyos", []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "Agentes de IA", "Programas", "Sair"}, []string{"SSH", "Firewall", "Proton Pass"}, []string{"Configurar SSH", "Criar chave SSH", "Chaves autorizadas"}},
-		{"laptop", "cachyos", []string{"Sistema Operacional", "Segurança", "Navegador Web", "Programação", "Agentes de IA", "Programas", "Sair"}, []string{"SSH", "Firewall", "Proton Pass"}, []string{"Configurar SSH", "Criar chave SSH", "Chaves autorizadas"}},
+		{"laptop", "omarchy", []string{"Segurança", "Navegador Web", "Programação", "Agentes de IA", "Sair"}, []string{"SSH", "Firewall", "Proton Pass"}, []string{"Configurar SSH", "Criar chave SSH", "Chaves autorizadas"}},
+		{"laptop", "cachyos", []string{"Sair"}, nil, nil},
+		{"desktop", "omarchy", []string{"Sair"}, nil, nil},
 		{"homelab", "ubuntu", []string{"Sistema Operacional", "Segurança", "Programas", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
-		{"homeprod", "arch", []string{"Sistema Operacional", "Segurança", "Programação", "Programas", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH", "Criar chave SSH"}},
+		{"homeprod", "arch", []string{"Sistema Operacional", "Segurança", "Programação", "Agentes de IA", "Programas", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH", "Criar chave SSH"}},
 		{"homeprod", "ubuntu", []string{"Sistema Operacional", "Segurança", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
 		{"homeploy", "ubuntu", []string{"Sistema Operacional", "Segurança", "Infraestrutura de deploy", "Serviços do HomePloy", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
 		{"homeploy", "arch", []string{"Sair"}, nil, nil},
@@ -210,7 +212,7 @@ func TestSDKMigrationOnlyOnCachyOSWorkstations(t *testing.T) {
 		allowed       bool
 	}{
 		{"desktop", "ID=cachyos\n", true},
-		{"laptop", "ID=\"cachyos\"\n", true},
+		{"laptop", "ID=\"cachyos\"\n", false},
 		{"laptop", "ID=omarchy\nID_LIKE=arch\n", false},
 		{"desktop", "ID=ubuntu\n", false},
 		{"homelab", "ID=cachyos\n", false},
@@ -228,10 +230,10 @@ func TestSDKMigrationOnlyOnCachyOSWorkstations(t *testing.T) {
 }
 
 func TestLegacyMenuCardsAndCursor(t *testing.T) {
-	m := newMenuForOS("laptop-alan", "cachyos")
+	m := newMenuForOS("laptop-alan", "omarchy")
 	m.width, m.height = 100, 35
 	m.status = networkStatus{loaded: true, sshInstalled: true, sshActive: true, sshEnabled: true, port: "22", password: "no", root: "no"}
-	security, _ := m.handleKey("2")
+	security, _ := m.handleKey("1")
 	m = security.(model)
 	view := ansi.Strip(m.View())
 	for _, want := range []string{"Menu principal › Segurança", "▌ SSH", "▌ Configurar SSH e gerenciar chaves autorizadas", "Firewall 2", "Requer SSH configurado", "1-9 atalho"} {

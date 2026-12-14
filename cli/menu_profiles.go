@@ -2,6 +2,21 @@ package main
 
 import "strings"
 
+// Omarchy already provides the Laptop's desktop, terminal and tools, so it
+// only receives development, security, AI agent and browser actions.
+var laptopActions = map[string]bool{
+	"setup-git": true, "setup-mise": true, "setup-docker": true, "setup-pi-agent": true,
+	"configure": true, "generate": true, "add": true, "list": true, "remove": true,
+	"firewall": true, "proton-pass": true, "install-firefox": true,
+}
+
+func (p profile) supportsLaptopAction(action string) bool {
+	if command, ok := strings.CutPrefix(action, "mise-login-"); ok {
+		return p.supportsMiseLogin(command)
+	}
+	return laptopActions[action]
+}
+
 // Capabilities belong to actions. A section is visible only if one of its
 // descendants is supported, independent of dependencies installed at runtime.
 func (p profile) supportsMenuAction(osID, action string) bool {
@@ -9,6 +24,9 @@ func (p profile) supportsMenuAction(osID, action string) bool {
 	homelab := p.prefix == "homelab" && osID == "ubuntu"
 	homeprod := p.isHomeProdArch(osID)
 	homeploy := p.isHomePloy(osID)
+	if p.prefix == "laptop" {
+		return workstation && p.supportsLaptopAction(action)
+	}
 	if strings.HasPrefix(action, "homeploy-") {
 		return homeploy
 	}
@@ -34,7 +52,7 @@ func (p profile) supportsMenuAction(osID, action string) bool {
 		return homelab || p.prefix == "homeprod" && p.supportsServer(osID)
 	case "configure", "firewall":
 		return workstation || p.supportsServer(osID)
-	case "generate", "setup-git", "setup-mise", "setup-docker":
+	case "generate", "setup-git", "setup-mise", "setup-docker", "setup-pi-agent":
 		return workstation || homeprod
 	default:
 		return workstation

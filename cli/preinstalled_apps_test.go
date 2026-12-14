@@ -16,7 +16,7 @@ func TestPreinstalledAppsMenu(t *testing.T) {
 		hostname, osID string
 		allowed        bool
 	}{
-		{"desktop", "cachyos", true}, {"laptop", "cachyos", true},
+		{"desktop", "cachyos", true}, {"laptop", "cachyos", false}, {"laptop", "omarchy", false},
 		{"desktop", "arch", false}, {"homelab", "ubuntu", false}, {"homeprod", "ubuntu", false},
 	} {
 		menu := newMenu(tt.hostname)

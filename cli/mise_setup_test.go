@@ -49,7 +49,7 @@ func TestConfigureMiseCopiesConfigBeforeInstallingTools(t *testing.T) {
 		}
 		return run(args...)
 	}
-	if err := configureMise(*installer.console, source, destination, location, lookup); err != nil {
+	if err := configureMise(*installer.console, source, destination, location, lookup, nil); err != nil {
 		t.Fatal(err)
 	}
 	commands := []string{
@@ -85,7 +85,7 @@ func TestConfigureMiseStopsWhenPackageInstallationFails(t *testing.T) {
 	source := filepath.Join("..", "cachyos", "mise", "mise.toml")
 	destination := filepath.Join(installer.console.home, ".config", "mise", "config.toml")
 	lookup := func(string) (string, error) { return "", exec.ErrNotFound }
-	if err := configureMise(*installer.console, source, destination, backupLocation{}, lookup); !errors.Is(err, failure) {
+	if err := configureMise(*installer.console, source, destination, backupLocation{}, lookup, nil); !errors.Is(err, failure) {
 		t.Fatalf("erro = %v, esperado %v", err, failure)
 	}
 	if _, err := os.Stat(destination); !errors.Is(err, os.ErrNotExist) {

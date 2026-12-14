@@ -64,10 +64,25 @@ func TestConfigureGitUsesLocalSigningKey(t *testing.T) {
 	for _, path := range []string{
 		filepath.Join(home, ".gitconfig"), filepath.Join(home, ".gitignore"),
 		filepath.Join(home, ".gitattributes"), filepath.Join(config, "git", "config"),
+		filepath.Join(config, "lazygit", "config.yml"),
 	} {
 		if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
 			t.Fatalf("destino inválido %s: %v", path, err)
 		}
+	}
+	for key, want := range map[string]string{
+		"core.pager": "delta", "interactive.diffFilter": "delta --color-only",
+		"delta.navigate": "true", "merge.conflictstyle": "zdiff3", "filter.lfs.process": "git-lfs filter-process",
+	} {
+		// Without --global, Git merges ~/.gitconfig and ~/.config/git/config,
+		// as it does in a repository.
+		if got := run("git", "config", "--get", key); got != want {
+			t.Fatalf("%s: %q", key, got)
+		}
+	}
+	if lazygit, err := os.ReadFile(filepath.Join(config, "lazygit", "config.yml")); err != nil ||
+		!strings.Contains(string(lazygit), "- command: delta --{{colorScheme}} --paging=never") {
+		t.Fatalf("lazygit sem delta: %s, %v", lazygit, err)
 	}
 	repo := t.TempDir()
 	run("git", "-C", repo, "init")

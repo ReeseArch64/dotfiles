@@ -10,8 +10,8 @@ import (
 )
 
 func runPiAgentSetup(device profile, console sshConsole) error {
-	if device.sshKeyName() == "" || os.Geteuid() == 0 {
-		return errors.New("configure o Pi Agent pelo menu Desktop ou Laptop como usuário normal")
+	if (device.sshKeyName() == "" && !device.isHomeProdArch(systemOSID())) || os.Geteuid() == 0 {
+		return errors.New("configure o Pi Agent pelo menu Desktop, Laptop ou HomeProd Arch como usuário normal")
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {

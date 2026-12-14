@@ -18,6 +18,9 @@ func TestDockerMenu(t *testing.T) {
 		if host == "homelab" || host == "homeploy" {
 			osID = "ubuntu"
 		}
+		if host == "laptop" {
+			osID = "omarchy"
+		}
 		m := newMenuForOS(host, osID)
 		m.screen = screenSystem
 		if _, found := findMenuLink(m, screenDocker); found {
@@ -57,8 +60,13 @@ func TestDockerMenu(t *testing.T) {
 			}
 			continue
 		}
+		// The Sandbox (Distrobox) is a Desktop action.
+		flags := []string{"--setup-docker", "--setup-distrobox"}
+		if host == "laptop" {
+			flags = flags[:1]
+		}
 		docker.docker = dockerStatus{loaded: true, missing: []string{"docker-machine"}}
-		if len(items) != 2 || !docker.items()[0].disabled || docker.items()[1].disabled {
+		if len(items) != len(flags) || !docker.items()[0].disabled || (len(flags) == 2 && docker.items()[1].disabled) {
 			t.Fatalf("menu Docker de %s: %v", host, docker.items())
 		}
 		docker.docker.firefox = true
@@ -66,7 +74,7 @@ func TestDockerMenu(t *testing.T) {
 		if !strings.Contains(view, "docker-machine ausente") || lipgloss.Height(view) != docker.height {
 			t.Fatalf("status Docker inválido: %s", view)
 		}
-		for i, flag := range []string{"--setup-docker", "--setup-distrobox"} {
+		for i, flag := range flags {
 			item := docker.items()[i]
 			command, err := actionCommand(item.action, item.title)
 			if item.disabled || err != nil || !slices.Equal(command.Args[1:], []string{flag}) {
@@ -114,7 +122,7 @@ func TestConfigureDockerInstallsMachineAndManagesLogin(t *testing.T) {
 				"sudo pacman -S --needed -- docker docker-compose docker-buildx docker-machine lazydocker util-linux xdg-utils",
 				"sudo -- /cli/dotfiles --apply-docker",
 				"sudo usermod -aG docker -- user",
-				"env -u BROWSER xdg-settings set default-web-browser firefox.desktop",
+				"env -u BROWSER XDG_CURRENT_DESKTOP= xdg-settings set default-web-browser firefox.desktop",
 			}
 			if !existing {
 				want = append(want, "newgrp docker -c docker login")

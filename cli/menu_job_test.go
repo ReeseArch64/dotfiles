@@ -99,7 +99,7 @@ func TestNoctaliaRequirementsAndRefresh(t *testing.T) {
 		}
 	}
 	install("official/world_clock")
-	m := newMenuForOS("laptop", "cachyos")
+	m := newMenuForOS("desktop", "cachyos")
 	m.screen = screenSystem
 	item, found := findMenuLink(m, screenNoctalia)
 	if !found {
@@ -127,5 +127,20 @@ func TestNoctaliaRequirementsAndRefresh(t *testing.T) {
 	next, _ = next.Update(cmd())
 	if next.(model).items()[1].disabled {
 		t.Fatal("aplicação continuou bloqueada após instalar os plugins")
+	}
+}
+
+func TestLaptopHidesRustAndAndroidCLI(t *testing.T) {
+	m := newMenuForOS("laptop", "omarchy")
+	m.screen = screenProgramming
+	for _, item := range m.items() {
+		if item.action == "install-rust" || item.action == "install-android-cli" {
+			t.Fatalf("%s visível no Laptop", item.title)
+		}
+	}
+	for _, action := range []string{"install-rust", "install-android-cli"} {
+		if err := runPackageAction(identifyProfile("laptop"), action, sshConsole{}); err == nil {
+			t.Fatalf("%s aceito no Laptop", action)
+		}
 	}
 }

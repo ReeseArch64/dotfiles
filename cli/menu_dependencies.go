@@ -90,6 +90,9 @@ func (m model) dependencyBlock(item menuItem) string {
 			}
 		}
 	}
+	if item.action == "generate" && m.status.identity != "" {
+		return "Já existe a chave ~/.ssh/" + m.status.identity
+	}
 	workstation := m.profile.sshKeyName() != ""
 	_, login := miseLoginForScreen(m.screen)
 	if !workstation && !(m.profile.isHomeProdArch(m.osID) && login) {

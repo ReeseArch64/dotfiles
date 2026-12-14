@@ -18,6 +18,14 @@ func TestDistroboxSandboxMenu(t *testing.T) {
 	if sandbox.disabled || sandbox.title != "Ambiente Sandbox" || err != nil || !slices.Equal(command.Args[1:], []string{"--setup-distrobox"}) {
 		t.Fatalf("ação de Distrobox incorreta: %v %v %v", sandbox, command, err)
 	}
+	laptop := newMenuForOS("laptop", "omarchy")
+	laptop.screen = screenDocker
+	if slices.ContainsFunc(laptop.items(), func(item menuItem) bool { return item.action == "setup-distrobox" }) {
+		t.Fatalf("Ambiente Sandbox visível no Laptop: %v", laptop.items())
+	}
+	if err := runDistroboxSetup(identifyProfile("laptop"), sshConsole{}); err == nil {
+		t.Fatal("Ambiente Sandbox aceito no Laptop")
+	}
 }
 
 func TestConfigureDistroboxUsesDockerAndPreservesSettings(t *testing.T) {

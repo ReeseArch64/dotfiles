@@ -30,6 +30,12 @@
     renames = copies
     tool = nvimdiff
 
+[interactive]
+    diffFilter = delta --color-only
+
+[delta]
+    navigate = true
+
 [column]
     ui = auto
 
@@ -94,7 +100,7 @@
 [merge]
     log = true
     tool = nvimdiff
-    conflictstyle = diff3
+    conflictstyle = zdiff3
     ff = only
 
 [rebase]
