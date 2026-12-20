@@ -51,9 +51,54 @@ func runHomeProdTools(c *sshConsole, action string) error {
 }
 
 func generateHomeProdIdentity(c *sshConsole) error {
+	return configureHomeProdIdentity(c, managedBackup("SSH", c.commands.interactive))
+}
+
+// configureHomeProdIdentity creates or reuses the server's single outbound
+// key and points ~/.ssh/config at it. Without that file, ssh only tries the
+// default key names and never offers ~/.ssh/id_homeprod to GitHub.
+func configureHomeProdIdentity(c *sshConsole, location backupLocation) error {
 	c.keyName = homeProdSSHKeyName
-	fmt.Fprintln(c.output, "Identidade de saída do HomeProd. As chaves autorizadas para entrar na VPS não serão alteradas.")
-	return c.generate()
+	fmt.Fprintln(c.output, "Chave de saída do HomeProd, usada pelo Git e por outros servidores. As chaves autorizadas para entrar na VPS não serão alteradas.")
+	if err := location.prepare(); err != nil {
+		return err
+	}
+	if err := c.ensurePackages("openssh"); err != nil {
+		return err
+	}
+	directory, err := sshDirectory(c.home)
+	if err != nil {
+		return err
+	}
+	unlock, err := lockDirectory(directory, "SSH")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	client := filepath.Join(directory, "config")
+	if err := sshRegular(client, true); err != nil {
+		return err
+	}
+	if err := c.ensureIdentity(directory); err != nil {
+		return err
+	}
+	prepared, err := c.prepareClient(client)
+	if err != nil {
+		return err
+	}
+	defer prepared.cleanup()
+	if err := c.enableSSHAgent(); err != nil {
+		return err
+	}
+	backup, err := prepared.install(location)
+	if backup != "" {
+		fmt.Fprintln(c.output, "Backup do cliente SSH:", backup)
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(c.output, "~/.ssh/config usa ~/.ssh/%s. A passphrase fica no agente SSH por 8 horas depois do primeiro uso.\n", c.keyName)
+	return nil
 }
 
 func configureHomeProdTerminal(c *sshConsole, username string, fish bool) error {

@@ -42,7 +42,7 @@ Ao preparar um backup, a CLI garante que o usuário atual tenha acesso a `/mnt/b
 
 Em Arch Linux (`ID=arch`), abra **Sistema Operacional → Servidor → Preparar VPS** como root ou como administrador com `sudo`:
 
-1. **Preparar VPS → Instalar pacotes básicos** atualiza o sistema com `pacman -Syu` e garante `base-devel`, `curl`, `wget`, `git` e `sudo`.
+1. **Preparar VPS → Instalar pacotes básicos** atualiza o sistema com `pacman -Syu` e garante `base-devel`, `curl`, `wget`, `git` e `sudo`. Também instala as bibliotecas e fontes de que um Chrome headless precisa, como o do `agent-browser` usado pelo Pi para testar apps: `nss`, `nspr`, `at-spi2-core`, `libcups`, `libxkbcommon`, `alsa-lib`, `libxcomposite`, `libxdamage`, `libxfixes`, `libxrandr`, `libxtst`, `ttf-liberation`, `noto-fonts` e `noto-fonts-emoji`. Sem elas, o Chrome não abre, e sem fontes as páginas aparecem sem texto. **Configurar Pi Agent** instala no HomeProd os pacotes dessa lista que estiverem faltando.
 2. **Preparar VPS → Configurar usuário alsgy** cria a conta local com `/home/alsgy` e Bash ou reutiliza a conta existente sem mudar o diretório pessoal. O `passwd` pede a senha diretamente no terminal, sem eco. A CLI valida e adiciona `/etc/sudoers.d/90-dotfiles-alsgy` com `sudo` por senha. Não sobrescreve regras existentes incompatíveis; o `/etc/sudoers` precisa incluir `/etc/sudoers.d`. A conta root não é alterada.
 
 Antes de sair do root, abra uma sessão como `alsgy` (por exemplo, `su - alsgy` pelo console) e teste `sudo -v`. Execute a CLI como esse administrador para configurar a segurança. No HomeProd com Ubuntu, as ações de segurança e swap estão disponíveis; a preparação do Arch continua desabilitada.
@@ -52,7 +52,7 @@ Antes de sair do root, abra uma sessão como `alsgy` (por exemplo, `su - alsgy` 
 
 Mantenha a sessão original aberta e o console do provedor disponível. Teste uma nova conexão antes de sair. A CLI gerencia as regras de usuário e políticas padrão do UFW; confira separadamente o firewall do provedor, regras manuais de nftables/iptables (inclusive hooks do UFW) e portas publicadas por contêineres, que podem não passar pelas regras do UFW.
 
-**Segurança → SSH → Criar chave SSH** gera a identidade Ed25519 **de saída** em `~/.ssh/id_homeprod`, com `dev@reesearch64.com` como comentário, sem sobrescrever chaves existentes nem mudar `authorized_keys`. Cadastre somente o arquivo `id_homeprod.pub` no serviço de destino. Para selecionar essa chave em uma conexão, use `ssh -o IdentitiesOnly=yes -i ~/.ssh/id_homeprod usuario@destino` ou um bloco `Host` específico no seu `~/.ssh/config`.
+**Segurança → SSH → Chave SSH de saída** cria a identidade Ed25519 de saída em `~/.ssh/id_homeprod`, com `dev@reesearch64.com` como comentário, ou reaproveita a chave que já existe em `~/.ssh`. Em seguida aplica `~/.ssh/config` apontando para essa chave e habilita o `ssh-agent.socket` do usuário, que guarda a passphrase por 8 horas depois do primeiro uso. Sem esse arquivo, o OpenSSH só tenta os nomes padrão, como `id_ed25519`, e o GitHub recusa o `git clone` com `Permission denied (publickey)`. A ação não muda `authorized_keys`, e o `~/.ssh/config` anterior recebe backup em `/mnt/backups/dotfiles/SSH`. Cadastre somente o arquivo `id_homeprod.pub` no serviço de destino. Pela linha de comando: `dotfiles ssh-key`.
 
 **Sistema Operacional → Servidor → Swap → Configurar swap** está disponível no HomeProd com Arch ou Ubuntu. A CLI usa 25% da RAM total, arredondado para cima em GiB inteiros, com mínimo de 1 GiB e máximo de 8 GiB. Uma VPS com 24 GiB fica com 6 GiB em `/swapfile-homeprod`. A ação pede confirmação, não configura hibernação e preserva outras swaps. Funciona em ext4 e XFS, exige que sobrem 4 GiB livres após criar o arquivo e registra a swap em `/etc/fstab` após ativá-la. O fstab anterior recebe backup em `/mnt/backups/dotfiles/Swap`.
 
@@ -158,7 +158,7 @@ No Desktop com CachyOS, **Programas → Aplicativos pré-instalados → Remover 
 
 O `~/.gitconfig` recebe a chave de assinatura em `user.signingkey` e habilita GPG para commits e tags. A CLI preserva a chave configurada se ela puder assinar, inclusive quando foi selecionada uma subchave ou a identidade Git mudou. Sem uma chave configurada utilizável, a CLI prioriza as chaves existentes com o e-mail da identidade Git e oferece as demais chaves utilizáveis se nenhuma corresponder. Se o chaveiro não tiver uma chave de assinatura utilizável, gera uma RSA de 4096 bits com senha e validade de dois anos e exibe a chave pública.
 
-**Programação → Mise → Configurar Mise e instalar ferramentas** reaproveita o executável do Mise quando disponível e instala as dependências de compilação ausentes. Copia `cachyos/mise/mise.toml` para `~/.config/mise/config.toml` (ou `$XDG_CONFIG_HOME/mise/config.toml`), confia nesse arquivo e executa `mise install` como o usuário atual. A lista inclui as CLIs do GitHub (`gh`), do GitLab (`glab`), do Heroku (`heroku`), do Render (`render`), do Sentry (`sentry`) e do Linear (`linear`). Uma configuração anterior recebe backup em `/mnt/backups/dotfiles/Mise` quando substituída. No Laptop, a configuração aplicada deixa de fora `awscli`, `gcloud`, `azure-cli`, `heroku`, Render, Maple, `firebase`, `npm:eas-cli`, `copilot` e `gemini`. Ferramentas que já estavam instaladas continuam no disco até serem removidas com `mise uninstall` ou `mise prune`.
+**Programação → Mise → Configurar Mise e instalar ferramentas** reaproveita o executável do Mise quando disponível e instala as dependências de compilação ausentes. Copia `cachyos/mise/mise.toml` para `~/.config/mise/config.toml` (ou `$XDG_CONFIG_HOME/mise/config.toml`), confia nesse arquivo e executa `mise install` como o usuário atual. A lista inclui as CLIs do GitHub (`gh`), do GitLab (`glab`), do Heroku (`heroku`), do Render (`render`), do Sentry (`sentry`) e do Linear (`linear`), além do `tgrep`, exigido pelas extensões do Pi, e do `gitleaks`, que os hooks de commit dos projetos usam para barrar segredos e pulam quando ele não está instalado. Uma configuração anterior recebe backup em `/mnt/backups/dotfiles/Mise` quando substituída. No Laptop, a configuração aplicada deixa de fora `awscli`, `gcloud`, `azure-cli`, `heroku`, Render, Maple, `firebase`, `npm:eas-cli`, `copilot` e `gemini`. Ferramentas que já estavam instaladas continuam no disco até serem removidas com `mise uninstall` ou `mise prune`.
 
 No Desktop, o menu **Programação → Login das CLIs** inclui AWS, Google Cloud, Azure, Railway, GitHub, GitLab, Heroku, Render, Sentry, Linear, Firebase, Cloudflare CLI, Cloudflare Wrangler, Vercel, Neon e npm. No Laptop, o menu omite AWS, Google Cloud, Azure, Heroku, Render, Maple, Firebase, Expo (EAS), GitHub Copilot CLI e Gemini CLI. Cada submenu só habilita o login se encontrar o executável. A ação usa a versão ativa do Mise, a última versão instalada ou o executável disponível no `PATH`. O Linear usa a CLI `schpet/linear-cli` e, no Desktop e Laptop, armazena a chave pessoal no chaveiro do sistema. No HomeProd, `linear auth login --plaintext` dispensa o chaveiro: a ação pede confirmação antes de gravar as chaves no arquivo privado de credenciais do Linear, sem criptografia. Como alternativa sem salvar no arquivo, use `LINEAR_API_KEY` no ambiente do processo.
 
@@ -180,7 +180,7 @@ No Desktop, **Programação → Docker → Ambiente Sandbox** instala Docker e D
 
 ## Agentes de IA
 
-No Desktop, Laptop e HomeProd Arch, **Agentes de IA → Pi Agent → Configurar Pi Agent** prepara o Pi, Bun e Node.js pelo Mise. A ação aplica o `settings.json` de `cachyos/pi/agent/` em `~/.pi/agent`, ou em `PI_CODING_AGENT_DIR` se estiver definido, e instala ou atualiza os pacotes declarados com `pi update --extensions`. A escolha de tema fica a cargo do usuário. O arquivo substituído recebe backup em `/mnt/backups/dotfiles/Pi`. [Pacotes do Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md)
+No Desktop, Laptop e HomeProd Arch, **Agentes de IA → Pi Agent → Configurar Pi Agent** prepara o Pi, Bun, Node.js e o [tgrep](https://github.com/microsoft/tgrep) pelo Mise. O pacote `tgrep` das extensões troca a ferramenta `grep` do Pi pelo tgrep. Sem o executável no PATH, uma busca nunca retorna e a sessão do Pi trava. A ação aplica o `settings.json` de `cachyos/pi/agent/` em `~/.pi/agent`, ou em `PI_CODING_AGENT_DIR` se estiver definido, e instala ou atualiza os pacotes declarados com `pi update --extensions`. A escolha de tema fica a cargo do usuário. O arquivo substituído recebe backup em `/mnt/backups/dotfiles/Pi`. [Pacotes do Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md)
 
 **Agentes de IA → Configurar Ollama (AMD)** está disponível apenas no Desktop. Exige uma GPU com o driver `amdgpu`, o dispositivo `/dev/kfd` e uma montagem ativa em `/mnt/storage`. Reaproveita a instalação oficial com ROCm ou executa o instalador oficial quando ela está ausente. Se o Ollama veio do Pacman, instala `ollama-rocm` quando necessário. Os modelos ficam em `/mnt/storage/ollama/models` e a API escuta em `127.0.0.1:11434`. A ação guarda a configuração systemd substituída em `/mnt/backups/dotfiles/Ollama`. Modelos existentes em outros caminhos precisam ser movidos separadamente. [Ollama no Linux](https://docs.ollama.com/linux)
 
@@ -196,6 +196,20 @@ O instalador baixa a última release para Linux `amd64`, verifica o SHA-256 e in
 curl -fsSL https://raw.githubusercontent.com/ReeseArch64/dotfiles/main/install.sh | sh
 ~/.local/bin/dotfiles
 ```
+
+### Comandos diretos
+
+Toda ação do menu também roda sem abrir a interface, o que evita o atraso de redesenhar a TUI por SSH. `dotfiles list` mostra os comandos deste dispositivo, agrupados como no menu. Os verbos `install`, `setup`, `configure` e `run` são opcionais: `dotfiles install pi` é o mesmo que `dotfiles pi`.
+
+```sh
+dotfiles list          # comandos disponíveis neste dispositivo
+dotfiles install pi    # Agentes de IA → Pi Agent → Configurar Pi Agent
+dotfiles git           # Programação → Git → Configurar Git
+dotfiles login         # lista os logins das CLIs
+dotfiles login gh      # Programação → Login das CLIs → GitHub
+```
+
+Um comando só existe onde o item aparece no menu e passa pelas mesmas verificações, como exigir o SSH configurado antes do firewall. Os nomes vêm do menu: `ssh`, `ssh-key`, `keys add`, `firewall`, `firefox`, `git`, `mise`, `docker`, `pi`, `fish`, `kuma` e assim por diante.
 
 ## Desenvolvimento
 

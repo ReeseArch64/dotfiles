@@ -19,12 +19,23 @@ const (
 
 var homeProdBasePackages = []string{"base-devel", "curl", "wget", "git", "sudo"}
 
+// homeProdBrowserPackages are the libraries and fonts a headless Chrome needs
+// on a minimal VPS. Agents such as the Pi open apps in a browser through
+// agent-browser or Playwright, whose Chrome does not bundle them. Without
+// fonts, pages render with no text.
+var homeProdBrowserPackages = []string{
+	"nss", "nspr", "at-spi2-core", "libcups", "libxkbcommon", "alsa-lib",
+	"libxcomposite", "libxdamage", "libxfixes", "libxrandr", "libxtst",
+	"ttf-liberation", "noto-fonts", "noto-fonts-emoji",
+}
+
 func installHomeProdBase(c *sshConsole, root bool) error {
 	fmt.Fprintln(c.output, "Atualizar o Arch Linux e instalar:", strings.Join(homeProdBasePackages, ", "))
+	fmt.Fprintln(c.output, "Bibliotecas e fontes do navegador headless:", strings.Join(homeProdBrowserPackages, ", "))
 	if err := c.confirm("Atualizar o sistema e instalar os pacotes básicos da VPS?"); err != nil {
 		return err
 	}
-	return installArchPackages(c.commands, root, homeProdBasePackages...)
+	return installArchPackages(c.commands, root, slices.Concat(homeProdBasePackages, homeProdBrowserPackages)...)
 }
 
 func installArchPackages(commands sshCommands, root bool, packages ...string) error {

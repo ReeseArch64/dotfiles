@@ -99,6 +99,13 @@ func (p profile) supportsServer(osID string) bool {
 func main() {
 	hostname, _ := os.Hostname()
 	p := identifyProfile(hostname)
+	if command := directCommandAction(newMenu(hostname), os.Args[1:]); command != nil {
+		if err := command(os.Stdout, terminalConsole()); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if action := consoleActionForArgs(os.Args[1:]); action != nil {
 		if err := action(p, terminalConsole()); err != nil {
 			fmt.Fprintln(os.Stderr, err)

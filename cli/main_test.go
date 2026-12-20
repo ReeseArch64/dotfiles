@@ -135,7 +135,7 @@ func TestMenuStructureAndAvailability(t *testing.T) {
 		{"laptop", "cachyos", []string{"Sair"}, nil, nil},
 		{"desktop", "omarchy", []string{"Sair"}, nil, nil},
 		{"homelab", "ubuntu", []string{"Sistema Operacional", "Segurança", "Programas", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
-		{"homeprod", "arch", []string{"Sistema Operacional", "Segurança", "Programação", "Agentes de IA", "Programas", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH", "Criar chave SSH"}},
+		{"homeprod", "arch", []string{"Sistema Operacional", "Segurança", "Programação", "Agentes de IA", "Programas", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH", "Chave SSH de saída"}},
 		{"homeprod", "ubuntu", []string{"Sistema Operacional", "Segurança", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
 		{"homeploy", "ubuntu", []string{"Sistema Operacional", "Segurança", "Infraestrutura de deploy", "Serviços do HomePloy", "Sair"}, []string{"SSH", "Firewall"}, []string{"Configurar SSH"}},
 		{"homeploy", "arch", []string{"Sair"}, nil, nil},

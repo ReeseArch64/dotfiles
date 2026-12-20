@@ -102,7 +102,7 @@ func TestConfigurePiAgentBacksUpLegacySettings(t *testing.T) {
 		}
 	}
 	verifyConfig()
-	prefix := mise + " --cd / exec pi bun node -- env PI_CODING_AGENT_DIR=" + agent + " pi "
+	prefix := mise + " --cd / exec pi bun node github:microsoft/tgrep -- env PI_CODING_AGENT_DIR=" + agent + " pi "
 	if want := []string{prefix + "--version", prefix + "update --extensions", prefix + "--version", prefix + "update --extensions"}; !slices.Equal(calls, want) {
 		t.Fatalf("comandos = %v, esperava %v", calls, want)
 	}

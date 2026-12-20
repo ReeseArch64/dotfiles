@@ -119,9 +119,13 @@ func screenItems(page screen, device profile) []menuItem {
 	case screenProtonPass:
 		return []menuItem{{title: "Instalar e fazer login", desc: "Instalar a CLI e executar pass-cli login", action: "proton-pass"}}
 	case screenSSH:
+		key := menuItem{title: "Criar chave SSH", desc: "Gerar um par de chaves Ed25519", action: "generate"}
+		if device.prefix == "homeprod" {
+			key = menuItem{title: "Chave SSH de saída", desc: "Criar ou reaproveitar ~/.ssh/id_homeprod e aplicar ~/.ssh/config", action: "generate"}
+		}
 		return []menuItem{
 			{title: "Configurar SSH", desc: "Configurar o acesso por chave pública", action: "configure"},
-			{title: "Criar chave SSH", desc: "Gerar um par de chaves Ed25519", action: "generate"},
+			key,
 			{title: "Chaves autorizadas", desc: "Adicionar, visualizar e remover chaves públicas", goTo: screenSSHKeys},
 		}
 	case screenSSHKeys:

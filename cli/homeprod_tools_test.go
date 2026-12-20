@@ -110,13 +110,27 @@ func TestHomeProdIdentityDoesNotChangeAuthorizedKeys(t *testing.T) {
 	}
 	authorized := filepath.Join(sshDir, "authorized_keys")
 	sdkTestFile(t, authorized, "# entrada preservada\n")
-	calls := 0
+	calls, agent := 0, 0
+	location := backupLocation{path: filepath.Join(t.TempDir(), "backups")}
 	c := sshConsole{home: home, output: io.Discard, commands: sshCommands{
-		capture: func(_ string, args ...string) (string, error) {
-			if !slices.Equal(args, []string{"pacman", "-Q", "openssh"}) {
-				t.Fatalf("comando inesperado: %v", args)
+		capture: func(input string, args ...string) (string, error) {
+			switch {
+			case args[0] == "ssh-keygen" && args[1] == "-lf":
+				cmd := exec.Command(args[0], args[1:]...)
+				cmd.Stdin = strings.NewReader(input)
+				out, err := cmd.CombinedOutput()
+				return string(out), err
+			case slices.Equal(args, []string{"pacman", "-Q", "openssh"}):
+				return "openssh instalado", nil
+			case args[0] == "ssh" && args[1] == "-G":
+				out, err := exec.Command(args[0], args[1:]...).CombinedOutput()
+				return string(out), err
+			case args[0] == "systemctl" && args[1] == "--user" && slices.Contains(args, "ssh-agent.socket"):
+				agent++
+				return "", nil
 			}
-			return "openssh instalado", nil
+			t.Fatalf("comando inesperado: %v", args)
+			return "", nil
 		},
 		interactive: func(args ...string) error {
 			calls++
@@ -126,7 +140,7 @@ func TestHomeProdIdentityDoesNotChangeAuthorizedKeys(t *testing.T) {
 			return exec.Command(args[0], append(args[1:], "-N", "")...).Run()
 		},
 	}}
-	if err := generateHomeProdIdentity(&c); err != nil {
+	if err := configureHomeProdIdentity(&c, location); err != nil {
 		t.Fatal(err)
 	}
 	key := filepath.Join(sshDir, "id_homeprod")
@@ -138,8 +152,9 @@ func TestHomeProdIdentityDoesNotChangeAuthorizedKeys(t *testing.T) {
 	if err != nil || !strings.HasPrefix(string(public), "ssh-ed25519 ") {
 		t.Fatalf("chave Ed25519 não foi criada: %v", err)
 	}
-	if err := generateHomeProdIdentity(&c); err == nil || calls != 1 {
-		t.Fatalf("a chave existente seria regenerada: %v, %d", err, calls)
+	sdkTestContent(t, filepath.Join(sshDir, "config"), clientSSHConfig("id_homeprod"))
+	if err := configureHomeProdIdentity(&c, location); err != nil || calls != 1 || agent == 0 {
+		t.Fatalf("a chave existente deveria ser reaproveitada: %v, %d gerações, agente %d", err, calls, agent)
 	}
 	sdkTestContent(t, key+".pub", string(public))
 	sdkTestContent(t, authorized, "# entrada preservada\n")

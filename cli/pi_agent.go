@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 )
 
 func runPiAgentSetup(device profile, console sshConsole) error {
@@ -25,12 +26,20 @@ func runPiAgentSetup(device profile, console sshConsole) error {
 		return errors.New("as pastas pessoal e do Pi Agent precisam ter caminhos absolutos")
 	}
 	console.home = home
+	if device.isHomeProdArch(systemOSID()) {
+		fmt.Fprintln(console.output, "Garantir as bibliotecas e fontes do navegador headless usado pelos testes do Pi:", strings.Join(homeProdBrowserPackages, ", "))
+		if err := console.ensurePackages(homeProdBrowserPackages...); err != nil {
+			return err
+		}
+	}
 	location := managedBackup("Pi", console.commands.interactive)
 	fmt.Fprintln(console.output, "Aplicar settings.json em", agentDir)
 	fmt.Fprintln(console.output, "Preparar o Pi pelo Mise e instalar ou atualizar as extensões do modelo.")
 	fmt.Fprintln(console.output, "Arquivos substituídos recebem backup em", location.path)
 	return configurePiAgent(console, cachyosAsset(home, "pi", "agent/settings.json"), agentDir, location, exec.LookPath)
 }
+
+const piTgrepTool = "github:microsoft/tgrep"
 
 func configurePiAgent(console sshConsole, source, agentDir string, location backupLocation, lookup func(string) (string, error)) error {
 	unlock, err := lockOperation(filepath.Join(console.home, "pi-agent"), "configuração do Pi Agent")
@@ -47,7 +56,9 @@ func configurePiAgent(console sshConsole, source, agentDir string, location back
 	if err != nil {
 		return fmt.Errorf("instalar dependências do Pi Agent: %w", err)
 	}
-	command := []string{mise, "--cd", "/", "exec", "pi", "bun", "node", "--", "env", "PI_CODING_AGENT_DIR=" + agentDir, "pi"}
+	// The tgrep package replaces Pi's grep tool. Without the executable, a
+	// grep call under Pi's Bun runtime never returns and the session hangs.
+	command := []string{mise, "--cd", "/", "exec", "pi", "bun", "node", piTgrepTool, "--", "env", "PI_CODING_AGENT_DIR=" + agentDir, "pi"}
 	if err := console.commands.interactive(append(command, "--version")...); err != nil {
 		return fmt.Errorf("preparar o Pi com o Mise: %w", err)
 	}

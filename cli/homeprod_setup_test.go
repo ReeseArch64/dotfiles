@@ -45,7 +45,10 @@ func TestHomeProdBasePackagesUseFullUpgrade(t *testing.T) {
 		if err := installHomeProdBase(&c, root); err != nil {
 			t.Fatal(err)
 		}
-		want := []string{"pacman", "-Syu", "--needed", "--", "base-devel", "curl", "wget", "git", "sudo"}
+		want := []string{"pacman", "-Syu", "--needed", "--", "base-devel", "curl", "wget", "git", "sudo",
+			"nss", "nspr", "at-spi2-core", "libcups", "libxkbcommon", "alsa-lib",
+			"libxcomposite", "libxdamage", "libxfixes", "libxrandr", "libxtst",
+			"ttf-liberation", "noto-fonts", "noto-fonts-emoji"}
 		if !root {
 			want = slices.Insert(want, 0, "sudo", "--")
 		}
