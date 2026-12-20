@@ -83,7 +83,7 @@ func configureHomeProdPaperclip(c *sshConsole, dir string, checkAccess func() er
 	if err := privateBackupDirectory(dir); err != nil {
 		return err
 	}
-	if err := ensurePaperclipSecrets(c.commands, docker, dir); err != nil {
+	if err := ensurePaperclipSecrets(c.commands, docker, dir, "homeprod-paperclip_data"); err != nil {
 		return err
 	}
 	if err := writeConfigAtomic(filepath.Join(dir, "bootstrap.json"), []byte(paperclipBootstrapConfig), 0600); err != nil {
@@ -104,7 +104,7 @@ func configureHomeProdPaperclip(c *sshConsole, dir string, checkAccess func() er
 	return nil
 }
 
-func ensurePaperclipSecrets(commands sshCommands, docker []string, dir string) error {
+func ensurePaperclipSecrets(commands sshCommands, docker []string, dir, volume string) error {
 	path := filepath.Join(dir, "paperclip.env")
 	info, err := os.Lstat(path)
 	if err == nil {
@@ -137,7 +137,6 @@ func ensurePaperclipSecrets(commands sshCommands, docker []string, dir string) e
 	if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	const volume = "homeprod-paperclip_data"
 	volumes, err := commands.capture("", append(docker, "volume", "ls", "--quiet", "--filter", "name="+volume)...)
 	if err != nil {
 		return fmt.Errorf("consultar volume do Paperclip: %w", err)

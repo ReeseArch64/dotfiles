@@ -22,10 +22,13 @@ func (p profile) supportsLaptopAction(action string) bool {
 func (p profile) supportsMenuAction(osID, action string) bool {
 	workstation := p.supportsWorkstation(osID)
 	homelab := p.prefix == "homelab" && osID == "ubuntu"
-	homeprod := p.isHomeProdArch(osID)
+	homeprod := p.prefix == "homeprod" && p.isArchVPS(osID)
 	homeploy := p.isHomePloy(osID)
 	if p.prefix == "laptop" {
 		return workstation && p.supportsLaptopAction(action)
+	}
+	if p.prefix == "homeoffice" {
+		return p.isArchVPS(osID) && p.supportsHomeOfficeAction(action)
 	}
 	if strings.HasPrefix(action, "homeploy-") {
 		return homeploy
@@ -34,6 +37,8 @@ func (p profile) supportsMenuAction(osID, action string) bool {
 		return workstation || homeprod
 	}
 	switch action {
+	case "setup-gpg":
+		return false
 	case "homeprod-packages", "homeprod-user", "enable-docker", "setup-kuma", "setup-portainer", "setup-paperclip", "setup-obsidian-sync":
 		return homeprod
 	case "homelab-casaos", "homelab-dns":

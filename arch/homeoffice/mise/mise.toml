@@ -1,0 +1,5 @@
+# Ferramentas do HomeOffice. O node é exigido pelo backend npm do cf.
+[tools]
+node = { version = "latest" }
+gitleaks = { version = "latest" }
+"npm:cf" = { version = "latest" }

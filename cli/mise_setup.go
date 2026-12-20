@@ -18,7 +18,7 @@ var misePackages = []string{
 }
 
 func runMiseSetup(p profile, console sshConsole) error {
-	if (p.sshKeyName() == "" && !p.isHomeProdArch(systemOSID())) || os.Geteuid() == 0 {
+	if (p.sshKeyName() == "" && !p.isArchVPS(systemOSID())) || os.Geteuid() == 0 {
 		return errors.New("configure o Mise no Desktop, Laptop ou HomeProd Arch como usuário normal")
 	}
 	home, err := os.UserHomeDir()
@@ -39,12 +39,17 @@ func runMiseSetup(p profile, console sshConsole) error {
 	fmt.Fprintln(console.output, "Instalar o Mise e os pacotes necessários para as ferramentas, incluindo a compilação do PHP.")
 	fmt.Fprintln(console.output, "Aplicar", destination, "e executar mise install.")
 	fmt.Fprintln(console.output, "A configuração anterior recebe backup em", location.path)
+	packages := misePackages
+	if p.prefix == "homeoffice" {
+		source = dotfilesAsset(home, "arch", "homeoffice", "mise", "mise.toml")
+		packages = homeOfficeMisePackages
+	}
 	var skipped map[string]bool
 	if p.prefix == "laptop" {
 		skipped = laptopSkippedMiseTools
 		fmt.Fprintln(console.output, "No Laptop, a configuração deixa de fora AWS, Google Cloud, Azure, Heroku, Render, Maple, Firebase, EAS, Copilot e Gemini.")
 	}
-	return configureMise(console, source, destination, location, exec.LookPath, skipped)
+	return configureMise(console, source, destination, location, exec.LookPath, skipped, packages...)
 }
 
 // withoutMiseTools drops the [tools] entries named in skipped. The Dotfiles
@@ -72,7 +77,7 @@ func withoutMiseTools(contents []byte, skipped map[string]bool) ([]byte, error) 
 	return []byte(strings.Join(kept, "")), nil
 }
 
-func configureMise(console sshConsole, source, destination string, location backupLocation, lookup func(string) (string, error), skipped map[string]bool) error {
+func configureMise(console sshConsole, source, destination string, location backupLocation, lookup func(string) (string, error), skipped map[string]bool, packages ...string) error {
 	contents, err := os.ReadFile(source)
 	if err != nil {
 		return fmt.Errorf("ler mise.toml do Dotfiles: %w", err)
@@ -85,7 +90,10 @@ func configureMise(console sshConsole, source, destination string, location back
 		return err
 	}
 	defer unlock()
-	mise, err := ensureMise(&console, lookup, misePackages...)
+	if len(packages) == 0 {
+		packages = misePackages
+	}
+	mise, err := ensureMise(&console, lookup, packages...)
 	if err != nil {
 		return fmt.Errorf("instalar pacotes do Mise: %w", err)
 	}

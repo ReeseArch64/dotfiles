@@ -9,6 +9,8 @@ func consoleActionForArgs(args []string) consoleAction {
 	switch args[0] {
 	case "--homeprod":
 		return func(p profile, c sshConsole) error { return runHomeProdAction(p, args[1:], c) }
+	case "--homeoffice":
+		return func(p profile, c sshConsole) error { return runHomeOfficeAction(p, args[1:], c) }
 	case "--homelab":
 		return func(p profile, c sshConsole) error { return runHomelabAction(p, args[1:], c) }
 	case "--homeploy":
@@ -50,6 +52,8 @@ func consoleActionForArgs(args []string) consoleAction {
 		return runStorageMigration
 	case "--setup-workspaces":
 		return runWorkspacesSetup
+	case "--setup-gpg":
+		return runGPGSetup
 	case "--setup-git":
 		return runGitSetup
 	case "--setup-mise":

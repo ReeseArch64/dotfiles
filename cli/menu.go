@@ -206,7 +206,7 @@ func (m model) refresh() (model, tea.Cmd) {
 		return m, func() tea.Msg { return dependencyResult{request, check()} }
 	}
 	if m.screen == screenDocker {
-		headless := m.profile.isHomeProdArch(m.osID)
+		headless := m.profile.isArchVPS(m.osID)
 		m.docker = dockerStatus{}
 		m.statusRequest++
 		request := m.statusRequest

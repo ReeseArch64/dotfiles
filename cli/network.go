@@ -292,6 +292,14 @@ func (p profile) menuAction(action string) string {
 			return "homeploy-" + strings.TrimPrefix(action, "setup-")
 		}
 	}
+	if p.prefix == "homeoffice" {
+		switch action {
+		case "configure":
+			return "homeoffice-ssh"
+		case "generate", "setup-docker", "enable-docker", "setup-paperclip":
+			return "homeoffice-" + action
+		}
+	}
 	if p.prefix == "homeprod" {
 		switch action {
 		case "configure":
@@ -326,12 +334,14 @@ func (p profile) menuAction(action string) string {
 func actionArgs(action string) []string {
 	if server, command, ok := strings.Cut(action, "-"); ok {
 		switch server {
-		case "homeprod", "homelab", "homeploy":
+		case "homeprod", "homelab", "homeploy", "homeoffice":
 			return []string{"--" + server, command}
 		}
 	}
 	args := []string{"--network", action}
 	switch action {
+	case "setup-gpg":
+		args = []string{"--setup-gpg"}
 	case "cursor":
 		args = []string{"--cursor"}
 	case "wallpapers":

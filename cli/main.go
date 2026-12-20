@@ -9,7 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-const version = "1.48.0"
+const version = "1.49.0"
 
 type profile struct {
 	prefix      string
@@ -35,11 +35,12 @@ func systemOSID() string {
 func identifyProfile(hostname string) profile {
 	const cachyos = "CachyOS · Niri · Noctalia Shell"
 	profiles := map[string]profile{
-		"desktop":  {"desktop", "Desktop", cachyos},
-		"laptop":   {"laptop", "Laptop", "Omarchy · Hyprland"},
-		"homeprod": {"homeprod", "HomeProd", "Arch Linux"},
-		"homeploy": {"homeploy", "HomePloy", "Ubuntu"},
-		"homelab":  {"homelab", "Homelab", "Ubuntu"},
+		"desktop":    {"desktop", "Desktop", cachyos},
+		"laptop":     {"laptop", "Laptop", "Omarchy · Hyprland"},
+		"homeprod":   {"homeprod", "HomeProd", "Arch Linux"},
+		"homeploy":   {"homeploy", "HomePloy", "Ubuntu"},
+		"homeoffice": {"homeoffice", "HomeOffice", "Arch Linux"},
+		"homelab":    {"homelab", "Homelab", "Ubuntu"},
 	}
 	var detected profile
 	for part := range strings.SplitSeq(strings.ToLower(hostname), "-") {
@@ -64,8 +65,8 @@ func (p profile) sshKeyName() string {
 	}
 }
 
-func (p profile) isHomeProdArch(osID string) bool {
-	return p.prefix == "homeprod" && osID == "arch"
+func (p profile) isArchVPS(osID string) bool {
+	return (p.prefix == "homeprod" || p.prefix == "homeoffice") && osID == "arch"
 }
 
 func (p profile) isHomePloy(osID string) bool {
@@ -73,7 +74,7 @@ func (p profile) isHomePloy(osID string) bool {
 }
 
 func (p profile) isVPS() bool {
-	return p.prefix == "homeprod" || p.prefix == "homeploy"
+	return p.prefix == "homeprod" || p.prefix == "homeploy" || p.prefix == "homeoffice"
 }
 
 func (p profile) isServer() bool {
@@ -93,7 +94,7 @@ func (p profile) supportsWorkstation(osID string) bool {
 }
 
 func (p profile) supportsServer(osID string) bool {
-	return p.isHomeProdArch(osID) || p.isServer() && osID == "ubuntu"
+	return p.isArchVPS(osID) || p.isServer() && osID == "ubuntu"
 }
 
 func main() {

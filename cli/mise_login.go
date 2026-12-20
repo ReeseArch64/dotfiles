@@ -59,6 +59,9 @@ var laptopSkippedMiseTools = map[string]bool{
 func (p profile) supportsMiseLogin(command string) bool {
 	for _, login := range miseLogins {
 		if login.argv[0] == command {
+			if p.prefix == "homeoffice" {
+				return command == "cf"
+			}
 			return p.prefix != "laptop" || !laptopSkippedMiseTools[login.tool]
 		}
 	}
@@ -82,6 +85,10 @@ func (login miseLogin) commandLine() string {
 }
 
 func (login miseLogin) forProfile(device profile) miseLogin {
+	if device.prefix == "homeoffice" && login.page == screenLoginCloudflare {
+		login.argv = append(slices.Clone(login.argv), "--no-browser")
+		return login
+	}
 	if device.prefix != "homeprod" {
 		return login
 	}
@@ -119,7 +126,7 @@ func (login miseLogin) forProfile(device profile) miseLogin {
 }
 
 func runMiseLogin(device profile, name string, console sshConsole) error {
-	homeprod := device.isHomeProdArch(systemOSID())
+	homeprod := device.isArchVPS(systemOSID())
 	if (!homeprod && device.sshKeyName() == "") || os.Geteuid() == 0 {
 		return errors.New("execute o login no Desktop, Laptop ou HomeProd Arch como usuário normal")
 	}

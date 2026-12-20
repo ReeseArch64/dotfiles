@@ -85,7 +85,7 @@ func (m model) commandBlock(command directCommand) string {
 		m.status = readNetworkStatus(m.profile, m.osID)
 	}
 	if command.parent == screenDocker {
-		m.docker = readDockerStatus(m.profile.isHomeProdArch(m.osID))
+		m.docker = readDockerStatus(m.profile.isArchVPS(m.osID))
 	}
 	m.statusRequest = 1
 	m.dependency = dependencyResult{request: 1}
@@ -147,7 +147,7 @@ func directCommandAction(m model, args []string) func(io.Writer, sshConsole) err
 
 // commandKnown reports whether name belongs to any profile's menu.
 func commandKnown(name string) bool {
-	for _, hostname := range []string{"desktop", "laptop", "homeprod", "homelab", "homeploy"} {
+	for _, hostname := range []string{"desktop", "laptop", "homeprod", "homelab", "homeploy", "homeoffice"} {
 		for _, osID := range []string{"cachyos", "omarchy", "arch", "ubuntu"} {
 			for _, command := range newMenuForOS(hostname, osID).directCommands() {
 				if command.name == name {

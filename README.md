@@ -8,6 +8,7 @@ A CLI identifica a máquina pelo hostname e mostra o ambiente e o autor no menu.
 | `laptop` | Omarchy · Hyprland | `~/.ssh/id_laptop` |
 | `homelab` | Ubuntu | |
 | `homeprod` | Arch Linux (VPS); SSH, firewall e swap também em Ubuntu | `~/.ssh/id_homeprod` (saída no Arch) |
+| `homeoffice` | Arch Linux (VPS) | `~/.ssh/id_homeoffice` (saída) |
 | `homeploy` | Ubuntu (VPS de deploy) | Chaves autorizadas do administrador |
 
 O identificador pode aparecer como parte do hostname separada por hífen, como em `desktop-alan`. A CLI ignora maiúsculas e minúsculas. Nomes sem identificador ou com mais de um perfil aparecem como **Sem suporte**.
@@ -37,6 +38,10 @@ Cada dispositivo usa uma só chave SSH. A CLI reconhece como chave qualquer chav
 Desktop e Laptop podem acessar os servidores quando suas chaves públicas estiverem autorizadas.
 
 Ao preparar um backup, a CLI garante que o usuário atual tenha acesso a `/mnt/backups` e aos subdiretórios usados pela ação. Usa `sudo` quando precisa corrigir a propriedade ou criar um diretório sem acesso de escrita no pai. Os backups da CLI são gravados em subpastas de `/mnt/backups/dotfiles`, com permissão `0700` para cada categoria.
+
+## HomeOffice (VPS)
+
+O HomeOffice é o escritório virtual em uma VPS Arch, reconhecida pelo hostname com `homeoffice`. O menu oferece só o básico: SSH, GPG, Git, Mise (Node, gitleaks e a CLI da Cloudflare), Docker e o Paperclip com Cloudflare Tunnel próprio em `homeoffice.reesearch64.com`. Veja [a ordem de instalação e o que configurar na Cloudflare](arch/homeoffice/paperclip/README.md).
 
 ## HomeProd (VPS)
 

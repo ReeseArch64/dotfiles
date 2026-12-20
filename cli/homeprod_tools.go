@@ -58,8 +58,10 @@ func generateHomeProdIdentity(c *sshConsole) error {
 // key and points ~/.ssh/config at it. Without that file, ssh only tries the
 // default key names and never offers ~/.ssh/id_homeprod to GitHub.
 func configureHomeProdIdentity(c *sshConsole, location backupLocation) error {
-	c.keyName = homeProdSSHKeyName
-	fmt.Fprintln(c.output, "Chave de saída do HomeProd, usada pelo Git e por outros servidores. As chaves autorizadas para entrar na VPS não serão alteradas.")
+	if c.keyName == "" {
+		c.keyName = homeProdSSHKeyName
+	}
+	fmt.Fprintln(c.output, "Chave de saída desta VPS, usada pelo Git e por outros servidores. As chaves autorizadas para entrar na VPS não serão alteradas.")
 	if err := location.prepare(); err != nil {
 		return err
 	}

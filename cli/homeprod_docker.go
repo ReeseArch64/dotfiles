@@ -47,7 +47,11 @@ func confirmHomeProdDockerStart(c *sshConsole) error {
 	if err != nil {
 		return err
 	}
-	return c.loggedTerminal("sudo", "--", executable, "--homeprod", "apply-enable-docker")
+	flag := "--homeprod"
+	if hostname, err := os.Hostname(); err == nil && identifyProfile(hostname).prefix == "homeoffice" {
+		flag = "--homeoffice"
+	}
+	return c.loggedTerminal("sudo", "--", executable, flag, "apply-enable-docker")
 }
 
 func homeProdDockerHasLoopback(data []byte) bool {

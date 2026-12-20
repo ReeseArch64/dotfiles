@@ -11,7 +11,7 @@ import (
 )
 
 func runPiAgentSetup(device profile, console sshConsole) error {
-	if (device.sshKeyName() == "" && !device.isHomeProdArch(systemOSID())) || os.Geteuid() == 0 {
+	if (device.sshKeyName() == "" && !device.isArchVPS(systemOSID())) || os.Geteuid() == 0 {
 		return errors.New("configure o Pi Agent pelo menu Desktop, Laptop ou HomeProd Arch como usuário normal")
 	}
 	home, err := os.UserHomeDir()
@@ -26,7 +26,7 @@ func runPiAgentSetup(device profile, console sshConsole) error {
 		return errors.New("as pastas pessoal e do Pi Agent precisam ter caminhos absolutos")
 	}
 	console.home = home
-	if device.isHomeProdArch(systemOSID()) {
+	if device.isArchVPS(systemOSID()) {
 		fmt.Fprintln(console.output, "Garantir as bibliotecas e fontes do navegador headless usado pelos testes do Pi:", strings.Join(homeProdBrowserPackages, ", "))
 		if err := console.ensurePackages(homeProdBrowserPackages...); err != nil {
 			return err

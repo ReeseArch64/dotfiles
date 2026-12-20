@@ -12,7 +12,7 @@ import (
 var gitPackages = []string{"git", "gnupg", "lazygit", "git-delta", "git-lfs", "neovim", "openssh"}
 
 func runGitSetup(p profile, console sshConsole) error {
-	homeprod := p.isHomeProdArch(systemOSID())
+	homeprod := p.isArchVPS(systemOSID())
 	if (!homeprod && p.sshKeyName() == "") || os.Geteuid() == 0 {
 		return errors.New("configure o Git no Desktop, Laptop ou HomeProd Arch como usuário normal")
 	}

@@ -67,7 +67,7 @@ func dependencyCheck(page screen) func() string {
 }
 
 func (m model) dependencyBlock(item menuItem) string {
-	if item.action == "enable-docker" && m.profile.isHomeProdArch(m.osID) {
+	if item.action == "enable-docker" && m.profile.isArchVPS(m.osID) {
 		if !m.docker.loaded {
 			return "Verificando requisitos…"
 		}
@@ -77,7 +77,7 @@ func (m model) dependencyBlock(item menuItem) string {
 			}
 		}
 	}
-	if (item.action == "setup-kuma" || item.action == "setup-portainer" || item.action == "setup-paperclip") && m.profile.isHomeProdArch(m.osID) {
+	if (item.action == "setup-kuma" || item.action == "setup-portainer" || item.action == "setup-paperclip") && m.profile.isArchVPS(m.osID) {
 		if !m.docker.loaded {
 			return "Verificando requisitos…"
 		}
@@ -95,7 +95,7 @@ func (m model) dependencyBlock(item menuItem) string {
 	}
 	workstation := m.profile.sshKeyName() != ""
 	_, login := miseLoginForScreen(m.screen)
-	if !workstation && !(m.profile.isHomeProdArch(m.osID) && login) {
+	if !workstation && !(m.profile.isArchVPS(m.osID) && login) {
 		return ""
 	}
 	if workstation && (item.goTo == screenFirewall || item.action == "firewall") {

@@ -56,13 +56,17 @@ func screenItems(page screen, device profile) []menuItem {
 	case screenDrivers:
 		return []menuItem{{title: "Instalar headers e utilitários gráficos", action: "drivers"}}
 	case screenDocker:
+		paperclip := menuItem{title: "Subir Paperclip", desc: "Iniciar o orquestrador privado no túnel do Kuma", action: "setup-paperclip"}
+		if device.prefix == "homeoffice" {
+			paperclip = menuItem{title: "Subir Paperclip + Cloudflare Tunnel", desc: "Iniciar o Paperclip com túnel próprio", action: "setup-paperclip"}
+		}
 		return []menuItem{
 			{title: "Configurar Docker", desc: "Instalar Docker e aplicar a configuração do ambiente", action: "setup-docker"},
 			{title: "Ambiente Sandbox", desc: "Criar um Distrobox Arch Linux com Docker", action: "setup-distrobox"},
 			{title: "Iniciar e habilitar Docker", desc: "Ativar o serviço no boot e restaurar acesso ao grupo docker", action: "enable-docker"},
 			{title: "Subir Uptime Kuma e Cloudflare Tunnel", desc: "Iniciar a stack privada com o túnel já configurado", action: "setup-kuma"},
 			{title: "Subir Portainer e Cloudflare Tunnel", desc: "Iniciar o painel privado de administração do Docker", action: "setup-portainer"},
-			{title: "Subir Paperclip", desc: "Iniciar o orquestrador privado no túnel do Kuma", action: "setup-paperclip"},
+			paperclip,
 		}
 	case screenFish:
 		return []menuItem{{title: "Configurar Fish", desc: "Instalar as dependências e aplicar o config.fish", action: "setup-fish"}}
@@ -113,6 +117,7 @@ func screenItems(page screen, device profile) []menuItem {
 	case screenSecurity:
 		return []menuItem{
 			{title: "SSH", desc: "Configurar SSH e gerenciar chaves autorizadas", goTo: screenSSH},
+			{title: "GPG", desc: "Criar ou reaproveitar a chave de assinatura", action: "setup-gpg"},
 			{title: "Firewall", desc: firewallDesc, goTo: screenFirewall},
 			{title: "Proton Pass", desc: "Instalar a CLI e iniciar o login", goTo: screenProtonPass},
 		}
@@ -122,6 +127,9 @@ func screenItems(page screen, device profile) []menuItem {
 		key := menuItem{title: "Criar chave SSH", desc: "Gerar um par de chaves Ed25519", action: "generate"}
 		if device.prefix == "homeprod" {
 			key = menuItem{title: "Chave SSH de saída", desc: "Criar ou reaproveitar ~/.ssh/id_homeprod e aplicar ~/.ssh/config", action: "generate"}
+		}
+		if device.prefix == "homeoffice" {
+			key = menuItem{title: "Chave SSH de saída", desc: "Criar ou reaproveitar ~/.ssh/id_homeoffice e aplicar ~/.ssh/config", action: "generate"}
 		}
 		return []menuItem{
 			{title: "Configurar SSH", desc: "Configurar o acesso por chave pública", action: "configure"},

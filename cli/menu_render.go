@@ -70,7 +70,7 @@ func (m model) View() string {
 			divider := lipgloss.NewStyle().Foreground(colDimmer).Render(strings.Repeat("─", inner))
 			card := m.status.card(m.screen, inner, compactMenu)
 			if m.screen == screenDocker {
-				card = renderCard(m.docker.rows(m.profile.isHomeProdArch(m.osID)), inner)
+				card = renderCard(m.docker.rows(m.profile.isArchVPS(m.osID)), inner)
 			}
 			gap := "\n\n"
 			if compactMenu {
