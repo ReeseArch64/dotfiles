@@ -143,6 +143,8 @@ No Desktop com CachyOS, **Programas → Aplicativos pré-instalados → Remover 
 
 **Programas → Instalar ArtCraft Launcher** instala `artcraft-launcher-bin` pelo yay no Desktop. A CLI prepara o yay se precisar. [Pacote no AUR](https://aur.archlinux.org/packages/artcraft-launcher-bin)
 
+**Programas → Instalar Termius** instala `termius-deb` pelo yay no Desktop. A CLI prepara o yay se precisar. Pela linha de comando: `dotfiles termius`. [Pacote no AUR](https://aur.archlinux.org/packages/termius-deb)
+
 **Programas → Instalar Zed** instala o pacote `zed` do repositório oficial pelo Pacman. [Pacote do Zed no Arch Linux](https://archlinux.org/packages/extra/x86_64/zed/)
 
 **Programas → Instalar Android Studio** instala a versão estável pelo yay. O pacote `android-studio` do AUR distribui o binário oficial do Google. [Pacote no AUR](https://aur.archlinux.org/packages/android-studio)

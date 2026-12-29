@@ -75,6 +75,8 @@ func (installer packageInstaller) run(action, modules string) error {
 		official = []string{"kitty"}
 	case "install-artcraft-launcher":
 		aur = []string{"artcraft-launcher-bin"}
+	case "install-termius":
+		aur = []string{"termius-deb"}
 	case "install-zed":
 		official = []string{"zed"}
 	case "setup-obsidian":

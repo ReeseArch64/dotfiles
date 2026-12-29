@@ -37,6 +37,7 @@ func screenItems(page screen, device profile) []menuItem {
 			{title: "Drivers", desc: "Instalar headers do kernel e utilitários gráficos", goTo: screenDrivers},
 			{title: "Terminal", desc: "Instalar o Kitty", goTo: screenTerminal},
 			{title: "Instalar ArtCraft Launcher", desc: "Instalar artcraft-launcher-bin pelo yay", action: "install-artcraft-launcher"},
+			{title: "Instalar Termius", desc: "Instalar termius-deb pelo yay", action: "install-termius"},
 			{title: "Instalar Zed", desc: "Instalar o editor pelo Pacman", action: "install-zed"},
 			{title: "Configurar Obsidian", desc: "Instalar o aplicativo e aplicar a aparência", action: "setup-obsidian"},
 			{title: "Configurar Turing Smart Screen", desc: "Preparar Python 3.13, suporte a GPU AMD e tema Frieren", action: "setup-turing"},

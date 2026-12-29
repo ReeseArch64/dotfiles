@@ -98,6 +98,7 @@ func TestWorkstationCatalogRoutes(t *testing.T) {
 			{openMenu(t, system, screenFastfetch), "setup-fastfetch", []string{"--terminal-config", "fastfetch"}},
 			{noctalia, "setup-noctalia", []string{"--setup-noctalia"}},
 			{programs, "install-artcraft-launcher", []string{"--packages", "install-artcraft-launcher"}},
+			{programs, "install-termius", []string{"--packages", "install-termius"}},
 			{programs, "install-zed", []string{"--packages", "install-zed"}},
 			{programs, "setup-obsidian", []string{"--packages", "setup-obsidian"}},
 			{programs, "setup-discord", []string{"--packages", "setup-discord"}},
