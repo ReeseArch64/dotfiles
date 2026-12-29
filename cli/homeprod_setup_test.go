@@ -77,10 +77,12 @@ func TestHomeProdUserPasswordAndSudoers(t *testing.T) {
 					if args[0] == "visudo" && len(args) == 4 {
 						sdkTestContent(t, args[3], homeProdSudoRule)
 					}
-					if args[0] == "visudo" && len(args) == 2 && scenario != "sudoers não incluído" {
-						if _, err := os.Stat(target); err == nil {
-							return target + ": parsed OK\n", nil
-						}
+					// sudo-rs lists only the main file, even with the rule included.
+					if args[0] == "visudo" && len(args) == 2 {
+						return "/etc/sudoers: parsed OK\n", nil
+					}
+					if args[0] == "sudo" && scenario == "sudoers não incluído" {
+						return "", errors.New("exit status 1")
 					}
 					return "", nil
 				},

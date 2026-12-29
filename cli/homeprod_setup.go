@@ -192,15 +192,14 @@ func installHomeProdSudoers(target string, exists bool, commands sshCommands) (r
 			}
 		}()
 	}
-	status, err := commands.capture("", "visudo", "-c")
-	if err != nil {
+	if _, err := commands.capture("", "visudo", "-c"); err != nil {
 		return err
 	}
-	for line := range strings.SplitSeq(status, "\n") {
-		if path, _, ok := strings.Cut(line, ":"); ok && strings.TrimSpace(path) == target {
-			_, err := commands.capture("", "sudo", "-n", "-l", "-U", homeProdAdmin, "--", "/usr/bin/true")
-			return err
-		}
+	// Ask sudo itself whether the rule applies. The files listed by visudo -c
+	// are not reliable: sudo-rs, the Ubuntu default since 25.10, names only
+	// /etc/sudoers. A new alsgy has no other rule that could allow the command.
+	if _, err := commands.capture("", "sudo", "-n", "-l", "-U", homeProdAdmin, "--", "/usr/bin/true"); err != nil {
+		return fmt.Errorf("o sudo não aplicou %s; revise o @includedir em /etc/sudoers: %w", target, err)
 	}
-	return fmt.Errorf("%s não foi incluído pelo sudoers principal; revise o @includedir", target)
+	return nil
 }
