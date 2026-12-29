@@ -27,6 +27,8 @@ sudo chmod 600 /home/alsgy/.ssh/authorized_keys
 3. `dotfiles ssh`: teste outro login e `sudo -v` antes de confirmar. Depois disso, `root` e senhas ficam bloqueados e só o `alsgy` entra, inclusive no lugar do usuário do provedor. Mantenha o console de recuperação disponível.
 4. `dotfiles firewall`: o UFW libera para entrada apenas o SSH. **No firewall do provedor**, bloqueie também `80`, `443`, `3000`, `2377/tcp`, `7946/tcp+udp` e `4789/udp`, em IPv4 e IPv6, porque o Docker contorna o UFW.
 
+5. `dotfiles swap`: cria `/swapfile-homeploy` com 25% da RAM, entre 1 e 8 GiB (6 GiB numa VPS de 24 GB), e registra no `/etc/fstab`. Uma swap que o provedor já tenha criado continua ativa. Confira com `swapon --show`.
+
 `dotfiles fish` e `dotfiles fastfetch` são opcionais.
 
 ## 2. Dokploy

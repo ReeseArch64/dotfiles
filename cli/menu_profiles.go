@@ -54,7 +54,7 @@ func (p profile) supportsMenuAction(osID, action string) bool {
 	case "terminal-tools":
 		return workstation || homelab || homeprod
 	case "setup-swap":
-		return homelab || p.prefix == "homeprod" && p.supportsServer(osID)
+		return homelab || homeploy || p.prefix == "homeprod" && p.supportsServer(osID)
 	case "configure", "firewall":
 		return workstation || p.supportsServer(osID)
 	case "generate", "setup-git", "setup-mise", "setup-docker", "setup-pi-agent":

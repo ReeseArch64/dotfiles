@@ -71,7 +71,7 @@ func runHomeProdAction(device profile, args []string, console sshConsole) error 
 	case "ssh":
 		return configureServerSSH(&console, account.Username, device, osID)
 	case "swap":
-		return configureHomeProdSwap(&console, osID)
+		return configureVPSSwap(&console, osID, device.prefix)
 	default:
 		return configureHomeProdFirewall(&console, os.Getenv("SSH_CONNECTION"), osID)
 	}

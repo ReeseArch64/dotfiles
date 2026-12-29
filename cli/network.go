@@ -288,6 +288,8 @@ func (p profile) menuAction(action string) string {
 		switch action {
 		case "configure":
 			return "homeploy-ssh"
+		case "setup-swap":
+			return "homeploy-swap"
 		case "firewall", "setup-fish", "setup-fastfetch":
 			return "homeploy-" + strings.TrimPrefix(action, "setup-")
 		}

@@ -71,10 +71,10 @@ func TestHomeProdSwapConfirmationBeforeChanges(t *testing.T) {
 			return "", errActionCanceled
 		},
 	}
-	if err := configureHomeProdSwap(&c, "arch"); !errors.Is(err, errActionCanceled) {
+	if err := configureVPSSwap(&c, "arch", "homeprod"); !errors.Is(err, errActionCanceled) {
 		t.Fatalf("cancelamento: %v", err)
 	}
-	if !strings.Contains(output.String(), homeProdSwapPath) || !strings.Contains(output.String(), "Não configura hibernação") {
+	if !strings.Contains(output.String(), vpsSwapPath("homeprod")) || !strings.Contains(output.String(), "Não configura hibernação") {
 		t.Fatalf("plano de swap não exibido: %s", &output)
 	}
 }

@@ -27,6 +27,7 @@ func TestHomePloyMenuCatalog(t *testing.T) {
 		{openMenu(t, security, screenFirewall), []string{"firewall"}},
 		{infra, []string{"docker", "dokploy", "cloudflared"}},
 		{preparation, []string{"user"}},
+		{openMenu(t, openMenu(t, system, screenServer), screenSwap), []string{"swap"}},
 	} {
 		var found []string
 		for _, item := range group.menu.items() {

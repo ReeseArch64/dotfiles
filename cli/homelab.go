@@ -101,8 +101,8 @@ func runPrivilegedServerAction(device profile, osID, action, connection string) 
 		return homelabDNSPaths().apply(commands, systemSSHCommands(), serverBackupAsUser(ctx, account, device.prefix, "DNS"))
 	case "apply-swap":
 		path, size := "/swapfile-homelab", int64(2*gibibyte)
-		if device.prefix == "homeprod" {
-			path = homeProdSwapPath
+		if device.isVPS() {
+			path = vpsSwapPath(device.prefix)
 			size, err = readHomeProdSwapSize()
 			if err != nil {
 				return err

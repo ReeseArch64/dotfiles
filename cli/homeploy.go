@@ -22,7 +22,12 @@ func runHomePloyAction(p profile, args []string, console sshConsole) error {
 	}
 	if len(args) == 2 {
 		switch args[0] {
-		case "prepare-ssh", "harden-ssh", "apply-firewall":
+		case "save-backup":
+			if args[1] != "Swap" {
+				return errors.New("categoria de backup inválida para o HomePloy")
+			}
+			return writeServerBackup(args[1])
+		case "prepare-ssh", "harden-ssh", "apply-firewall", "apply-swap":
 			return runPrivilegedServerAction(p, "ubuntu", args[0], args[1])
 		}
 	}
@@ -51,6 +56,8 @@ func runHomePloyAction(p profile, args []string, console sshConsole) error {
 		return configureServerSSH(&console, account.Username, p, "ubuntu")
 	case "firewall":
 		return configureVPSFirewall(&console, os.Getenv("SSH_CONNECTION"), "ubuntu", p.prefix)
+	case "swap":
+		return configureVPSSwap(&console, "ubuntu", p.prefix)
 	case "fish":
 		return configureHomePloyFish(&console, account.Username)
 	case "fastfetch":

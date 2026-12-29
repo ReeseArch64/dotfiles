@@ -13,10 +13,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const (
-	gibibyte         = 1 << 30
-	homeProdSwapPath = "/swapfile-homeprod"
-)
+const gibibyte = 1 << 30
 
 func homeProdSwapSize(memoryBytes uint64) (int64, error) {
 	if memoryBytes == 0 {
@@ -35,13 +32,15 @@ func readHomeProdSwapSize() (int64, error) {
 	return homeProdSwapSize(uint64(info.Totalram) * uint64(info.Unit))
 }
 
-func configureHomeProdSwap(c *sshConsole, osID string) error {
+func vpsSwapPath(profileID string) string { return "/swapfile-" + profileID }
+
+func configureVPSSwap(c *sshConsole, osID, profileID string) error {
 	size, err := readHomeProdSwapSize()
 	if err != nil {
 		return err
 	}
 	location := managedBackup("Swap", c.commands.interactive)
-	fmt.Fprintf(c.output, "Ativar %d GiB de swap em %s e registrar no /etc/fstab.\n", size/gibibyte, homeProdSwapPath)
+	fmt.Fprintf(c.output, "Ativar %d GiB de swap em %s e registrar no /etc/fstab.\n", size/gibibyte, vpsSwapPath(profileID))
 	fmt.Fprintln(c.output, "Tamanho: 25% da RAM, arredondado para cima, entre 1 e 8 GiB. Não configura hibernação nem altera outras swaps.")
 	fmt.Fprintln(c.output, "O fstab anterior recebe backup em", location.path)
 	if err := c.confirm("Criar e ativar o arquivo de swap da VPS?"); err != nil {
@@ -53,7 +52,7 @@ func configureHomeProdSwap(c *sshConsole, osID string) error {
 	if err := location.prepare(); err != nil {
 		return err
 	}
-	return c.serverPrivileged("homeprod", "apply-swap")
+	return c.serverPrivileged(profileID, "apply-swap")
 }
 
 func swapFstabEntry(data []byte, path string) (entryPresent bool, err error) {
