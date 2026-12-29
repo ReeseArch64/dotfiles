@@ -13,8 +13,9 @@ import (
 	"strings"
 )
 
-// The HomeOffice is an Arch VPS used as a virtual office. It only offers SSH,
-// GPG, Git, Mise, the Cloudflare CLI and Paperclip behind its own tunnel.
+// The HomeOffice is an Arch VPS used as a virtual office. It only offers base
+// packages, the administrator account, SSH, the firewall, GPG, Git, Mise, the
+// Cloudflare CLI, Docker and Paperclip behind its own tunnel.
 
 const (
 	homeOfficeSSHKeyName = "id_homeoffice"
@@ -30,6 +31,7 @@ var homeOfficePaperclipCompose string
 var homeOfficeMisePackages = []string{"base-devel", "curl", "git", "unzip"}
 
 var homeOfficeActions = map[string]bool{
+	"homeprod-packages": true, "homeprod-user": true, "firewall": true,
 	"configure": true, "generate": true, "add": true, "list": true, "remove": true,
 	"setup-gpg": true, "setup-git": true, "setup-mise": true,
 	"setup-docker": true, "enable-docker": true, "setup-paperclip": true,
@@ -47,11 +49,22 @@ func runHomeOfficeAction(device profile, args []string, console sshConsole) erro
 	if device.prefix != "homeoffice" || osID != "arch" {
 		return errors.New("ação disponível apenas no HomeOffice com Arch Linux")
 	}
-	if len(args) == 2 && (args[0] == "prepare-ssh" || args[0] == "harden-ssh") {
-		return runPrivilegedServerAction(device, osID, args[0], args[1])
+	if len(args) == 2 {
+		switch args[0] {
+		case "prepare-ssh", "harden-ssh", "apply-firewall":
+			return runPrivilegedServerAction(device, osID, args[0], args[1])
+		}
 	}
 	if len(args) != 1 {
 		return errors.New("ação HomeOffice inválida")
+	}
+	switch args[0] {
+	case "packages":
+		return installArchBase(&console, os.Geteuid() == 0, homeProdBasePackages)
+	case "user":
+		return configureVPSUser(&console, device.prefix)
+	case "apply-user":
+		return runHomeProdUserSetup(&console)
 	}
 	if args[0] == "apply-enable-docker" {
 		account, err := sudoAccount()
@@ -79,6 +92,8 @@ func runHomeOfficeAction(device profile, args []string, console sshConsole) erro
 	switch args[0] {
 	case "ssh":
 		return configureServerSSH(&console, account.Username, device, osID)
+	case "firewall":
+		return configureVPSFirewall(&console, os.Getenv("SSH_CONNECTION"), osID, device.prefix)
 	case "generate":
 		console.keyName = homeOfficeSSHKeyName
 		return configureHomeProdIdentity(&console, managedBackup("SSH", console.commands.interactive))

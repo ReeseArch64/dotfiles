@@ -41,7 +41,7 @@ Ao preparar um backup, a CLI garante que o usuário atual tenha acesso a `/mnt/b
 
 ## HomeOffice (VPS)
 
-O HomeOffice é o escritório virtual em uma VPS Arch, reconhecida pelo hostname com `homeoffice`. O menu oferece só o básico: SSH, GPG, Git, Mise (Node, gitleaks e a CLI da Cloudflare), Docker e o Paperclip com Cloudflare Tunnel próprio em `homeoffice.reesearch64.com`. Veja [a ordem de instalação e o que configurar na Cloudflare](arch/homeoffice/paperclip/README.md).
+O HomeOffice é o escritório virtual em uma VPS Arch, reconhecida pelo hostname com `homeoffice`. O menu oferece só o básico: pacotes básicos, o usuário `alsgy`, SSH, firewall, GPG, Git, Mise (Node, gitleaks e a CLI da Cloudflare), Docker e o Paperclip com Cloudflare Tunnel próprio em `homeoffice.reesearch64.com`. Veja [a ordem de instalação e o que configurar na Cloudflare](arch/homeoffice/paperclip/README.md).
 
 ## HomeProd (VPS)
 

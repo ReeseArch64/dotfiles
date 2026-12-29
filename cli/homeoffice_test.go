@@ -13,7 +13,7 @@ func TestHomeOfficeOffersOnlyTheBasics(t *testing.T) {
 		names = append(names, command.name)
 	}
 	slices.Sort(names)
-	want := []string{"docker", "enable-docker", "git", "gpg", "keys add", "keys list", "keys remove", "login cf", "mise", "paperclip", "ssh", "ssh-key"}
+	want := []string{"docker", "enable-docker", "firewall", "git", "gpg", "keys add", "keys list", "keys remove", "login cf", "mise", "packages", "paperclip", "ssh", "ssh-key", "user"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("comandos do HomeOffice: %v", names)
 	}
@@ -36,12 +36,30 @@ func TestHomeOfficeActionsUseTheirOwnRoutes(t *testing.T) {
 	for action, want := range map[string]string{
 		"configure": "--homeoffice ssh", "generate": "--homeoffice generate",
 		"setup-docker": "--homeoffice setup-docker", "setup-paperclip": "--homeoffice setup-paperclip",
-		"setup-gpg": "--setup-gpg", "add": "--network add",
+		"setup-gpg": "--setup-gpg", "add": "--network add", "firewall": "--homeoffice firewall",
+		"homeprod-packages": "--homeoffice packages", "homeprod-user": "--homeoffice user",
 	} {
 		args := actionArgs(p.menuAction(action))
 		if got := strings.Join(args, " "); got != want || consoleActionForArgs(args) == nil {
 			t.Errorf("%s: %q", action, got)
 		}
+	}
+}
+
+func TestHomeOfficeBasePackagesSkipTheBrowser(t *testing.T) {
+	var calls []string
+	var output strings.Builder
+	c := sshConsole{output: &output, ask: func(promptKind, string) (string, error) { return "", nil },
+		commands: sshCommands{interactive: func(args ...string) error {
+			calls = append(calls, strings.Join(args, " "))
+			return nil
+		}}}
+	if err := installArchBase(&c, true, homeProdBasePackages); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"pacman -Syu --needed -- base-devel curl wget git sudo"}
+	if !slices.Equal(calls, want) || strings.Contains(output.String(), "navegador") {
+		t.Fatalf("chamadas: %v, saída: %s", calls, output.String())
 	}
 }
 

@@ -21,7 +21,7 @@ func runHomeProdAction(device profile, args []string, console sshConsole) error 
 			case "packages":
 				return installHomeProdBase(&console, os.Geteuid() == 0)
 			case "user":
-				return configureHomeProdUser(&console)
+				return configureVPSUser(&console, device.prefix)
 			case "apply-user":
 				return runHomeProdUserSetup(&console)
 			case "apply-enable-docker":

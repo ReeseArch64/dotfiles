@@ -296,7 +296,9 @@ func (p profile) menuAction(action string) string {
 		switch action {
 		case "configure":
 			return "homeoffice-ssh"
-		case "generate", "setup-docker", "enable-docker", "setup-paperclip":
+		case "homeprod-packages", "homeprod-user":
+			return "homeoffice-" + strings.TrimPrefix(action, "homeprod-")
+		case "firewall", "generate", "setup-docker", "enable-docker", "setup-paperclip":
 			return "homeoffice-" + action
 		}
 	}

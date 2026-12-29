@@ -30,12 +30,20 @@ var homeProdBrowserPackages = []string{
 }
 
 func installHomeProdBase(c *sshConsole, root bool) error {
-	fmt.Fprintln(c.output, "Atualizar o Arch Linux e instalar:", strings.Join(homeProdBasePackages, ", "))
-	fmt.Fprintln(c.output, "Bibliotecas e fontes do navegador headless:", strings.Join(homeProdBrowserPackages, ", "))
+	return installArchBase(c, root, homeProdBasePackages, homeProdBrowserPackages...)
+}
+
+// installArchBase upgrades a new Arch VPS and installs its base packages.
+// Only servers that test apps in a headless browser pass the browser packages.
+func installArchBase(c *sshConsole, root bool, base []string, browser ...string) error {
+	fmt.Fprintln(c.output, "Atualizar o Arch Linux e instalar:", strings.Join(base, ", "))
+	if len(browser) > 0 {
+		fmt.Fprintln(c.output, "Bibliotecas e fontes do navegador headless:", strings.Join(browser, ", "))
+	}
 	if err := c.confirm("Atualizar o sistema e instalar os pacotes básicos da VPS?"); err != nil {
 		return err
 	}
-	return installArchPackages(c.commands, root, slices.Concat(homeProdBasePackages, homeProdBrowserPackages)...)
+	return installArchPackages(c.commands, root, slices.Concat(base, browser)...)
 }
 
 func installArchPackages(commands sshCommands, root bool, packages ...string) error {
@@ -47,7 +55,7 @@ func installArchPackages(commands sshCommands, root bool, packages ...string) er
 	return commands.interactive(args...)
 }
 
-func configureHomeProdUser(c *sshConsole) error {
+func configureVPSUser(c *sshConsole, profileID string) error {
 	fmt.Fprintln(c.output, "Criar ou reaproveitar alsgy, definir a senha pelo passwd no terminal e liberar sudo com senha. A conta root não será alterada.")
 	if err := c.confirm("Configurar alsgy? Se a conta existir, a senha será redefinida."); err != nil {
 		return err
@@ -59,7 +67,7 @@ func configureHomeProdUser(c *sshConsole) error {
 	if err != nil {
 		return err
 	}
-	return c.commands.interactive("sudo", "--", executable, "--homeprod", "apply-user")
+	return c.commands.interactive("sudo", "--", executable, "--"+profileID, "apply-user")
 }
 
 func runHomeProdUserSetup(c *sshConsole) error {
