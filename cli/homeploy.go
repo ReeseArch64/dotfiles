@@ -8,19 +8,11 @@ import (
 	"path/filepath"
 )
 
-func homePloyMenuItems(page screen) []menuItem {
-	switch page {
-	case screenPloyInfra:
-		items := []menuItem{
-			{title: "Docker", desc: "Instalar Engine e Compose pelo APT", action: "homeploy-docker"},
-			{title: "Dokploy", desc: "Instalar a plataforma de deploy em um host novo", action: "homeploy-dokploy"},
-		}
-		return append(items, homePloyServiceItems(page)...)
-	case screenPloyServices:
-		items := []menuItem{{title: screenTitles[screenPloyData], desc: "Subir instâncias privadas reutilizáveis", goTo: screenPloyData}}
-		return append(items, homePloyServiceItems(page)...)
-	default:
-		return homePloyServiceItems(page)
+func homePloyMenuItems() []menuItem {
+	return []menuItem{
+		{title: "Docker", desc: "Instalar Engine e Compose pelo APT", action: "homeploy-docker"},
+		{title: "Dokploy", desc: "Instalar a plataforma de deploy em um host novo", action: "homeploy-dokploy"},
+		{title: "Cloudflare Tunnel", desc: "Ativar o conector que dá acesso ao painel e às APIs", action: "homeploy-cloudflared"},
 	}
 }
 
@@ -32,6 +24,15 @@ func runHomePloyAction(p profile, args []string, console sshConsole) error {
 		switch args[0] {
 		case "prepare-ssh", "harden-ssh", "apply-firewall":
 			return runPrivilegedServerAction(p, "ubuntu", args[0], args[1])
+		}
+	}
+	// These run before the normal-user check: a new VPS may only have root.
+	if len(args) == 1 {
+		switch args[0] {
+		case "user":
+			return configureVPSUser(&console, p.prefix)
+		case "apply-user":
+			return runHomeProdUserSetup(&console, "ubuntu")
 		}
 	}
 	if len(args) != 1 || os.Geteuid() == 0 {
@@ -58,10 +59,9 @@ func runHomePloyAction(p profile, args []string, console sshConsole) error {
 		return configureHomePloyDocker(&console, account.Username)
 	case "dokploy":
 		return configureHomePloyDokploy(&console)
+	case "cloudflared":
+		return setupHomePloyCloudflared(&console)
 	default:
-		if service, ok := homePloyServiceNamed(args[0]); ok {
-			return setupHomePloyService(&console, service)
-		}
 		return errors.New("ação HomePloy inválida")
 	}
 }

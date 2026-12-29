@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	dokployVersion      = "v0.31.8"
+	dokployVersion      = "v0.32.1"
 	dokployInstallerURL = "https://dokploy.com/install.sh"
-	dokployInstallerSHA = "9793e1c3b1d7586064e4e513a092f7c4a6362cf16a6e00503286704fd5672bf1"
+	dokployInstallerSHA = "03f7cfb2e445f474b22add2df3564cb2f177d4f01fcec1a3a9575b679c803a3a"
 )
 
 func homePloyDocker() []string {

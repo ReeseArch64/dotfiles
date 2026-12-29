@@ -64,8 +64,6 @@ const (
 	screenNoctalia
 	screenProtonPass
 	screenPloyInfra
-	screenPloyServices
-	screenPloyData
 	screenJob
 )
 
@@ -101,8 +99,6 @@ var screenTitles = map[screen]string{
 	screenNoctalia:      "Noctalia",
 	screenProtonPass:    "Proton Pass",
 	screenPloyInfra:     "Infraestrutura de deploy",
-	screenPloyServices:  "Serviços do HomePloy",
-	screenPloyData:      "Bancos e mensageria",
 }
 
 type tickMsg time.Time

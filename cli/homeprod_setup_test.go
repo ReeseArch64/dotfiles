@@ -99,7 +99,7 @@ func TestHomeProdUserPasswordAndSudoers(t *testing.T) {
 				}
 				return nil, user.UnknownUserError(name)
 			}
-			err := setupHomeProdUser(&c, directory, lookup)
+			err := setupHomeProdUser(&c, "arch", directory, lookup)
 			success := scenario == "novo" || scenario == "existente"
 			if (err == nil) != success {
 				t.Fatalf("resultado inesperado: %v", err)

@@ -61,7 +61,7 @@ func configureVPSUser(c *sshConsole, profileID string) error {
 		return err
 	}
 	if os.Geteuid() == 0 {
-		return runHomeProdUserSetup(c)
+		return runHomeProdUserSetup(c, systemOSID())
 	}
 	executable, err := os.Executable()
 	if err != nil {
@@ -70,7 +70,7 @@ func configureVPSUser(c *sshConsole, profileID string) error {
 	return c.commands.interactive("sudo", "--", executable, "--"+profileID, "apply-user")
 }
 
-func runHomeProdUserSetup(c *sshConsole) error {
+func runHomeProdUserSetup(c *sshConsole, osID string) error {
 	if os.Geteuid() != 0 {
 		return errors.New("configure alsgy a partir do root ou de um administrador com sudo")
 	}
@@ -79,10 +79,10 @@ func runHomeProdUserSetup(c *sshConsole) error {
 		return err
 	}
 	defer unlock()
-	return setupHomeProdUser(c, "/etc/sudoers.d", user.Lookup)
+	return setupHomeProdUser(c, osID, "/etc/sudoers.d", user.Lookup)
 }
 
-func setupHomeProdUser(c *sshConsole, sudoersDir string, lookup func(string) (*user.User, error)) error {
+func setupHomeProdUser(c *sshConsole, osID, sudoersDir string, lookup func(string) (*user.User, error)) error {
 	account, err := lookup(homeProdAdmin)
 	var unknown user.UnknownUserError
 	if err != nil && !errors.As(err, &unknown) {
@@ -94,10 +94,8 @@ func setupHomeProdUser(c *sshConsole, sudoersDir string, lookup func(string) (*u
 			return errors.New("alsgy já existe com UID de sistema; revise a conta manualmente")
 		}
 	}
-	if _, err := c.commands.capture("", "pacman", "-Q", "--", "sudo"); err != nil {
-		if err := installArchPackages(c.commands, true, "sudo"); err != nil {
-			return err
-		}
+	if err := ensureSudoAsRoot(c, osID); err != nil {
+		return err
 	}
 	target, exists, err := checkHomeProdSudoers(sudoersDir)
 	if err != nil {
@@ -118,6 +116,24 @@ func setupHomeProdUser(c *sshConsole, sudoersDir string, lookup func(string) (*u
 		return fmt.Errorf("a senha foi definida, mas não foi possível confirmar o sudo de alsgy: %w", err)
 	}
 	fmt.Fprintln(c.output, "Usuário alsgy configurado. Abra uma sessão como alsgy e teste sudo -v antes de sair do root.")
+	return nil
+}
+
+// ensureSudoAsRoot runs as root, where sudo itself may still be missing.
+func ensureSudoAsRoot(c *sshConsole, osID string) error {
+	if osID == "ubuntu" {
+		status, err := c.commands.capture("", "dpkg-query", "--show", "--showformat=${Status}", "--", "sudo")
+		if err == nil && strings.HasSuffix(strings.TrimSpace(status), " ok installed") {
+			return nil
+		}
+		if err := c.commands.interactive("apt-get", "update"); err != nil {
+			return err
+		}
+		return c.commands.interactive("apt-get", "install", "--yes", "--", "sudo")
+	}
+	if _, err := c.commands.capture("", "pacman", "-Q", "--", "sudo"); err != nil {
+		return installArchPackages(c.commands, true, "sudo")
+	}
 	return nil
 }
 

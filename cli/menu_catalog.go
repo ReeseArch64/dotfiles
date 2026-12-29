@@ -5,6 +5,7 @@ func screenItems(page screen, device profile) []menuItem {
 	switch page {
 	case screenVPSSetup:
 		return []menuItem{
+			{title: "Configurar usuário alsgy", desc: "Criar ou reaproveitar a conta, definir senha e habilitar sudo", action: "homeploy-user"},
 			{title: "Instalar pacotes básicos", desc: "Atualizar o Arch Linux e instalar ferramentas básicas", action: "homeprod-packages"},
 			{title: "Configurar usuário alsgy", desc: "Criar ou reaproveitar a conta, definir senha e habilitar sudo", action: "homeprod-user"},
 		}
@@ -149,8 +150,8 @@ func screenItems(page screen, device profile) []menuItem {
 		return []menuItem{{title: "Instalar CasaOS", desc: "Executar o instalador oficial e preparar o acesso ao Docker", action: "homelab-casaos"}}
 	case screenWebBrowser:
 		return []menuItem{{title: "Instalar Firefox", desc: "Instalar e definir como navegador padrão", action: "install-firefox"}}
-	case screenPloyInfra, screenPloyServices, screenPloyData:
-		return homePloyMenuItems(page)
+	case screenPloyInfra:
+		return homePloyMenuItems()
 	case screenJob:
 		return nil
 	}
@@ -165,7 +166,6 @@ func screenItems(page screen, device profile) []menuItem {
 		{title: "Agentes de IA", desc: "Configurar agentes e ferramentas de IA", goTo: screenAIAgents},
 		{title: screenTitles[screenPrograms], desc: "Instalar programas e ferramentas do ambiente", goTo: screenPrograms},
 		{title: screenTitles[screenPloyInfra], desc: "Configurar Docker, Dokploy e Cloudflare Tunnel", goTo: screenPloyInfra},
-		{title: screenTitles[screenPloyServices], desc: "Gerenciar bancos, mensageria e ferramentas de teste", goTo: screenPloyServices},
 		{title: "Sair", desc: "Até a próxima!", quit: true},
 	}
 }

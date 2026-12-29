@@ -23,7 +23,7 @@ func runHomeProdAction(device profile, args []string, console sshConsole) error 
 			case "user":
 				return configureVPSUser(&console, device.prefix)
 			case "apply-user":
-				return runHomeProdUserSetup(&console)
+				return runHomeProdUserSetup(&console, osID)
 			case "apply-enable-docker":
 				account, err := sudoAccount()
 				if err != nil {

@@ -86,7 +86,7 @@ O Hermes será uma secretária pessoal no HomeProd, acessível por mensagem dire
 
 ## HomePloy (Ubuntu)
 
-O perfil `homeploy` agrupa Segurança, Sistema, Infraestrutura de deploy e Serviços. Veja o [guia de instalação e operação](ubuntu/homeploy/README.md) e o [plano de migração e recuperação](ubuntu/homeploy/MIGRACAO.md). Os menus incompatíveis ficam ocultos; dependências pendentes de ações compatíveis continuam visíveis com o motivo do bloqueio.
+O perfil `homeploy` agrupa Segurança, Sistema (incluindo o usuário `alsgy`) e Infraestrutura de deploy (Docker, Dokploy e Cloudflare Tunnel). Bancos e demais serviços são criados no painel do Dokploy. Veja o [guia de instalação e operação](ubuntu/homeploy/README.md) e o [plano de migração e recuperação](ubuntu/homeploy/MIGRACAO.md). Os menus incompatíveis ficam ocultos; dependências pendentes de ações compatíveis continuam visíveis com o motivo do bloqueio.
 
 ## Homelab
 

@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -17,7 +16,7 @@ func TestHomePloyMenuCatalog(t *testing.T) {
 	system := openMenu(t, menu, screenSystem)
 	security := openMenu(t, menu, screenSecurity)
 	infra := openMenu(t, menu, screenPloyInfra)
-	services := openMenu(t, menu, screenPloyServices)
+	preparation := openMenu(t, openMenu(t, system, screenServer), screenVPSSetup)
 	for _, group := range []struct {
 		menu     model
 		commands []string
@@ -27,8 +26,7 @@ func TestHomePloyMenuCatalog(t *testing.T) {
 		{openMenu(t, security, screenSSH), []string{"ssh"}},
 		{openMenu(t, security, screenFirewall), []string{"firewall"}},
 		{infra, []string{"docker", "dokploy", "cloudflared"}},
-		{services, []string{"cloudbeaver", "mailpit"}},
-		{openMenu(t, services, screenPloyData), []string{"postgresql", "mysql", "rabbitmq", "redis"}},
+		{preparation, []string{"user"}},
 	} {
 		var found []string
 		for _, item := range group.menu.items() {
@@ -55,100 +53,59 @@ func TestHomePloyMenuCatalog(t *testing.T) {
 	}
 }
 
-func TestHomePloyServicesUseLocalSwarmAndPrivateCompose(t *testing.T) {
-	for _, service := range homePloyServices {
-		t.Run(service.id, func(t *testing.T) {
-			dir := filepath.Join(t.TempDir(), service.id)
-			const tokenFixture = "fixture"
-			var calls, created []string
-			var registrations int
-			var tokenReads int
-			console := sshConsole{output: io.Discard, commands: sshCommands{capture: func(input string, args ...string) (string, error) {
-				prefix := homePloyDocker()
-				if len(args) <= len(prefix) || !slices.Equal(args[:len(prefix)], prefix) {
-					t.Fatalf("Docker local não selecionado: %v", args)
-				}
-				args = args[len(prefix):]
-				switch args[0] {
-				case "info":
-					return "active true", nil
-				case "network":
-					if args[1] == "create" {
-						if !slices.Equal(args[2:len(args)-1], []string{"--driver", "overlay", "--attachable", "--internal"}) {
-							t.Fatalf("criação de rede insegura: %v", args)
-						}
-						created = append(created, args[len(args)-1])
-						return "new", nil
-					}
-					name := args[2]
-					if name != "dokploy-network" && !slices.Contains(created, name) {
-						return "", errors.New("rede inexistente")
-					}
-					return fmt.Sprintf(`{"Name":%q,"Driver":"overlay","Scope":"swarm","Attachable":true,"Internal":%t}`, name, name != "dokploy-network"), nil
-				case "ps", "volume":
-					return "", nil
-				case "compose":
-					if strings.Contains(input, "ports:") || strings.Contains(input, "@UID@") || strings.Contains(input, tokenFixture) || !slices.Contains(args, "homeploy-"+service.id) {
-						t.Fatalf("Compose inseguro ou projeto incorreto: %v", args)
-					}
-					calls = append(calls, args[slices.Index(args, "-")+1])
-					return "", nil
-				default:
-					t.Fatalf("comando inesperado: %v", args)
-					return "", nil
-				}
-			}}}
-			readToken := func() ([]byte, error) { tokenReads++; return []byte(strings.Repeat(tokenFixture, 16)), nil }
-			register := func(template string, credentials []byte) error {
-				registrations++
-				if strings.Contains(template, "ports:") || !strings.Contains(template, "external: true") {
-					t.Fatal("Compose com porta pública ou sem redes e volumes externos")
-				}
-				if (len(credentials) != 0) != (len(service.passwords) != 0) {
-					t.Fatal("credencial inicial ausente ou inesperada")
-				}
-				return nil
+func TestHomePloyCloudflaredJoinsOnlyTheDokployNetwork(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cloudflared")
+	var steps []string
+	var tokenReads int
+	console := sshConsole{output: io.Discard, commands: sshCommands{capture: func(input string, args ...string) (string, error) {
+		prefix := homePloyDocker()
+		if len(args) <= len(prefix) || !slices.Equal(args[:len(prefix)], prefix) {
+			t.Fatalf("Docker local não selecionado: %v", args)
+		}
+		args = args[len(prefix):]
+		switch args[0] {
+		case "info":
+			return "active true", nil
+		case "network":
+			if !slices.Equal(args[1:3], []string{"inspect", "dokploy-network"}) {
+				t.Fatalf("rede inesperada: %v", args)
 			}
-			for range 2 {
-				if err := configureHomePloyService(&console, service, dir, readToken, register); err != nil {
-					t.Fatal(err)
-				}
+			return "dokploy-network", nil
+		case "compose":
+			if strings.Contains(input, "ports:") || strings.Contains(input, "@UID@") || strings.Contains(input, "homeploy-admin") || strings.Contains(input, "fixture") {
+				t.Fatalf("Compose inseguro: %s", input)
 			}
-			if service.id == "cloudflared" {
-				if registrations != 0 || !slices.Equal(calls, []string{"config", "up", "ps", "config", "up", "ps"}) {
-					t.Fatalf("passos do conector: %v, cadastros: %d", calls, registrations)
-				}
-			} else if registrations != 2 || len(calls) != 0 {
-				t.Fatalf("serviço subiu fora do Dokploy: %v, cadastros: %d", calls, registrations)
-			}
-			if (service.id == "cloudflared" && tokenReads != 1) || (service.id != "cloudflared" && tokenReads != 0) {
-				t.Fatalf("leituras de token: %d", tokenReads)
-			}
-			if len(service.passwords) != 0 {
-				path := filepath.Join(dir, "credentials.env")
-				info, err := os.Stat(path)
-				if err != nil || info.Mode().Perm() != 0600 {
-					t.Fatalf("credenciais não estão privadas: %v, %v", info, err)
-				}
-				if err := os.Chmod(path, 0644); err != nil {
-					t.Fatal(err)
-				}
-				if err := ensureHomePloyCredentials(dir, service.passwords); err == nil {
-					t.Fatal("arquivo público aceito")
-				}
-			}
-		})
+			steps = append(steps, args[slices.Index(args, "-")+1])
+			return "", nil
+		}
+		t.Fatalf("comando inesperado: %v", args)
+		return "", nil
+	}}}
+	readToken := func() ([]byte, error) { tokenReads++; return []byte(strings.Repeat("fixture", 16)), nil }
+	for range 2 {
+		if err := configureHomePloyCloudflared(&console, dir, readToken); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !slices.Equal(steps, []string{"config", "up", "ps", "config", "up", "ps"}) || tokenReads != 1 {
+		t.Fatalf("passos: %v, leituras de token: %d", steps, tokenReads)
 	}
 }
 
-func TestHomePloyRefusesToRegenerateCredentialsForExistingVolume(t *testing.T) {
-	commands := sshCommands{capture: func(string, ...string) (string, error) { return "homeploy-postgresql_data\n", nil }}
-	dir := t.TempDir()
-	if err := checkHomePloyCredentialRestore(commands, "postgresql", dir); err == nil || !strings.Contains(err.Error(), "restaure") {
-		t.Fatalf("volume existente sem credenciais aceito: %v", err)
+func TestHomePloyUserInstallsSudoThroughAPT(t *testing.T) {
+	var calls []string
+	c := sshConsole{commands: sshCommands{
+		capture: func(string, ...string) (string, error) { return "", errors.New("ausente") },
+		interactive: func(args ...string) error {
+			calls = append(calls, strings.Join(args, " "))
+			return nil
+		},
+	}}
+	if err := ensureSudoAsRoot(&c, "ubuntu"); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "credentials.env")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatal("credenciais substituídas")
+	if !slices.Equal(calls, []string{"apt-get update", "apt-get install --yes -- sudo"}) {
+		t.Fatalf("chamadas: %v", calls)
 	}
 }
 

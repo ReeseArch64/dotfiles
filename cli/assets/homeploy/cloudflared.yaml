@@ -8,13 +8,10 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     secrets: [cloudflared_token]
-    networks: [admin, dokploy]
+    networks: [dokploy]
     logging: {driver: local}
 
 networks:
-  admin:
-    external: true
-    name: homeploy-admin
   dokploy:
     external: true
     name: dokploy-network

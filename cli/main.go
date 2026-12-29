@@ -9,7 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-const version = "1.49.0"
+const version = "1.50.0"
 
 type profile struct {
 	prefix      string

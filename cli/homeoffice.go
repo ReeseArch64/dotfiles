@@ -64,7 +64,7 @@ func runHomeOfficeAction(device profile, args []string, console sshConsole) erro
 	case "user":
 		return configureVPSUser(&console, device.prefix)
 	case "apply-user":
-		return runHomeProdUserSetup(&console)
+		return runHomeProdUserSetup(&console, osID)
 	}
 	if args[0] == "apply-enable-docker" {
 		account, err := sudoAccount()
